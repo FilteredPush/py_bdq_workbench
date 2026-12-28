@@ -355,6 +355,14 @@ library step it names, not the workbench's own schedule.
 Interim releases: 0.1 after W2, 0.2 after W4 and W5, 0.5 after W7, 1.0 after W12,
 each pinned to a `py_bdq_qc` release.
 
+### Progress
+
+- **W0 (2026-12-28): done.** Package skeleton, `bdq-workbench --version`, CI
+  (Python 3.10 to 3.13 plus wheel build; `py_bdq_qc` is cloned from `master`
+  until it is on PyPI), and a test that the workbench imports only the public
+  `bdq_qc` modules (`bdq_qc`, `bdq_qc.ffdq`, `bdq_qc.providers`, `bdq_qc.baseline`).
+  The baseline pin is deferred to W3, where the RDF is first packaged.
+
 ## 6. Cross-project agreements
 
 - The workbench never imports Test modules by name; discovery is by registry
