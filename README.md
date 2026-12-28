@@ -10,7 +10,7 @@ runs them in the BDQ phases, aggregates the Responses into MultiRecord Measures,
 and reports the results. It is the Python counterpart of the Java
 [bdq_workbench](https://github.com/FilteredPush/bdq_workbench).
 
-Status: early development (W0 to W5a implemented). See [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md)
+Status: early development (W0 to W5b implemented). See [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md)
 for the design, the steps (W0 onward) and the markers (WB-A to WB-E) that the
 `py_bdq_qc` plan depends on.
 
@@ -80,4 +80,14 @@ Apache License 2.0; see [LICENSE](LICENSE).
 
 ### Measures and reports
 
-`--tests` also accepts MultiRecord Measure labels or GUIDs (and `all` includes registered Measures). Measures aggregate the Responses of their Validation (post-amendment when Amendments run; `--measure-phase PRE_AMENDMENT|POST_AMENDMENT` overrides). `--measures FILE` writes their results as JSON Lines; `--report FILE` writes a human-readable report (Markdown, or plain text for `.txt`).
+`--tests` also accepts MultiRecord Measure labels or GUIDs (and `all` includes the Measures of the implemented Tests). Measures aggregate the Responses of their Validation (post-amendment when Amendments run; `--measure-phase PRE_AMENDMENT|POST_AMENDMENT` overrides). `--measures FILE` writes their results as JSON Lines; `--report FILE` writes a human-readable report (Markdown, or plain text for `.txt`).
+
+### Conformance with `bdq-run`
+
+`python tests/conformance.py [CSV]` runs the implemented SingleRecord Tests through the
+workbench and `bdq-run` on the rows of a TG2 validation CSV (default: the BDQ reference
+copy beside this checkout; the pinned extract `tests/fixtures/tg2_validation_extract.csv`
+is used in CI) with strict replay of `tests/fixtures/gbif_vocabularies.json`. Responses
+are matched by `dataID` and Label and compared as `(status, result)`: no result is the
+empty string, AMENDED and FILLED_IN results are canonical JSON, comments are not
+compared. It exits 1 on any difference.

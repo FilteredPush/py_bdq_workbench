@@ -12,7 +12,15 @@ from pathlib import Path
 from typing import Any
 
 from bdq_qc.baseline import BDQ_BASELINE
-from bdq_qc.ffdq import ConfigurationError, Context, DQResponse, Registry, discover, standard_tests
+from bdq_qc.ffdq import (
+    ConfigurationError,
+    Context,
+    Registry,
+    SourcedResponse,
+    discover,
+    multirecord_measures,
+    standard_tests,
+)
 from bdq_qc.providers import replay_context, standard_context
 
 from . import __version__
@@ -83,11 +91,13 @@ def _select(registry: Registry, requested: Sequence[str]) -> tuple[list[str], li
 
     for name in names:
         if name == "all":
-            for label in registry.labels():
-                info = registry.info(label)
+            infos = [registry.info(label) for label in registry.labels()]
+            single = {i.guid for i in infos if i.resource_type == "SingleRecord"}
+            aggregated = {m.guid: m.aggregated_guid for m in multirecord_measures()}
+            for info in infos:
                 if info.resource_type == "SingleRecord":
-                    chosen.append(label)
-                else:
+                    chosen.append(info.label)
+                elif aggregated.get(info.guid) in single:  # not a Measure of an absent Test
                     add_measure(info.label, info.guid, info.kind)
             continue
         standard = known.get(name)
@@ -229,7 +239,7 @@ def _run(
     )
     phase = args.measure_phase or ("POST_AMENDMENT" if has_amendments else "PRE_AMENDMENT")
     wanted = needed_guids(specs)
-    collected: dict[str, list[DQResponse[Any]]] = {}
+    collected: dict[str, list[SourcedResponse]] = {}
     bindings = tuple(i for i in items if isinstance(i, Binding))
     unable = tuple(i for i in items if isinstance(i, Unable))
     summary = RunSummary(dataset.name, bindings=bindings, unable=unable)
@@ -279,7 +289,9 @@ def _run(
                     and response.guid in wanted
                     and response.phase == phase
                 ):
-                    collected.setdefault(response.guid, []).append(response.typed)
+                    collected.setdefault(response.guid, []).append(
+                        SourcedResponse(response.guid, response.typed, str(response.record))
+                    )
                 yield response
 
         write_jsonl(tee(), handle)
@@ -324,7 +336,8 @@ def main(
         action="append",
         default=[],
         metavar="LABEL[,LABEL]",
-        help="Test labels or GUIDs; 'all' for every implemented SingleRecord Test",
+        help="Test labels or GUIDs; 'all' for every implemented SingleRecord Test and the "
+        "Measures of those Tests",
     )
     run.add_argument("--use-case", metavar="NAME", help="Use Case whose Policies select the Tests")
     run.add_argument(

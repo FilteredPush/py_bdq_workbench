@@ -10,6 +10,7 @@ from bdq_qc.ffdq import (
     DQResponse,
     Registry,
     ResultState,
+    SourcedResponse,
     discover,
     measure,
 )
@@ -20,6 +21,10 @@ BASIS = "ac2b7648-d5f9-48ca-9b07-8ad5879a2536"
 COUNT = "b60c8c58-0137-4b6a-97e9-57d8ca5cf248"
 QA = "c8c61535-ab1a-4ec6-b4e9-f5f02541d7d8"
 V = "https://rs.tdwg.org/bdqtest/terms/version/{}-2026-11-17"
+
+
+def _bare(responses):
+    return [r.response if isinstance(r, SourcedResponse) else r for r in responses]
 
 
 @measure(
@@ -35,7 +40,7 @@ def count_compliant(
     ],
 ) -> DQResponse[int]:
     seen.append(responses)
-    n = sum(1 for r in responses if r.result is ComplianceValue.COMPLIANT)
+    n = sum(1 for r in _bare(responses) if r.result is ComplianceValue.COMPLIANT)
     return DQResponse(ResultState.RUN_HAS_RESULT, n)
 
 
@@ -51,7 +56,7 @@ def qa(
         Sequence[DQResponse[ComplianceValue]], ActedUpon("bdqffdq:Response", aggregates=BASIS)
     ],
 ) -> DQResponse[CompletenessValue]:
-    ok = all(r.result is ComplianceValue.COMPLIANT for r in responses)
+    ok = all(r.result is ComplianceValue.COMPLIANT for r in _bare(responses))
     return DQResponse(
         ResultState.RUN_HAS_RESULT,
         CompletenessValue.COMPLETE if ok else CompletenessValue.NOT_COMPLETE,
@@ -95,7 +100,10 @@ def test_measures_receive_typed_responses_and_report(tmp_path, registry, capsys)
     argv = ["run", str(write(tmp_path)), "--tests", f"{TESTS},{MEASURES}", "-o", str(out)]
     argv += ["--measures", str(measures), "--report", str(report), "--report-date", "2026-12-28"]
     assert main(argv, registry=registry) == 0
-    assert all(isinstance(r, DQResponse) for r in seen[0]) and len(seen[0]) == 4
+    assert all(isinstance(r, SourcedResponse) for r in seen[0]) and len(seen[0]) == 4
+    assert all(isinstance(r.response, DQResponse) for r in seen[0])
+    assert [r.record_id for r in seen[0]] == ["1", "2", "3", "4"]
+    assert {r.test_guid for r in seen[0]} == {BASIS}
     rows = {json.loads(x)["label"]: json.loads(x) for x in measures.read_text().splitlines()}
     assert rows["MULTIRECORD_MEASURE_COUNT_COMPLIANT_BASISOFRECORD_NOTEMPTY"]["result"] == 2
     assert rows["MULTIRECORD_MEASURE_QA_BASISOFRECORD_NOTEMPTY"]["result"] == "NOT_COMPLETE"
