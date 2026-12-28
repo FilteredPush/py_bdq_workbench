@@ -403,6 +403,7 @@ each pinned to a `py_bdq_qc` release.
   amendment counts. Tested with fake Amendments; the WB-C release fixture run
   needs the `py_bdq_qc` domain releases (the installed library has only the
   vocabulary Amendments).
+- **W5 (WB-B), done:** MultiRecord Measures (`run/measures.py`) aggregate the typed Responses of their Validation in the chosen phase (post-amendment when Amendments run, else pre; `--measure-phase` overrides). A Measure selected without its Validation produces a warning; the empty-set result is left to the library. A Measure without an implementation, or whose Validation is unable, gets `UNABLE_TO_RUN`. `--measures FILE` writes JSONL; `--report FILE` writes a Markdown (or `.txt`) human-readable report from one document model (`report.py`). Plan corrections: the "five built-in record-count Measures" of §3.7 are not among the 144 standard Measures, so basic counts are in the report overview instead; the guide §6.6.1 phase per Measure Policy is not in the RDF, hence the default above. WB-B is met pending py_bdq_qc Step 18 (generic MultiRecord Measures); tests use fake Measures.
 
 ## 6. Cross-project agreements
 

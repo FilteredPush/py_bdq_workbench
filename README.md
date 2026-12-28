@@ -65,3 +65,7 @@ used to write the code.
 ## License
 
 Apache License 2.0; see [LICENSE](LICENSE).
+
+### Measures and reports
+
+`--tests` also accepts MultiRecord Measure labels or GUIDs (and `all` includes registered Measures). Measures aggregate the Responses of their Validation (post-amendment when Amendments run; `--measure-phase PRE_AMENDMENT|POST_AMENDMENT` overrides). `--measures FILE` writes their results as JSON Lines; `--report FILE` writes a human-readable report (Markdown, or plain text for `.txt`).

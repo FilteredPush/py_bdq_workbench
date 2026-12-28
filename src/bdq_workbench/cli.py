@@ -1,28 +1,39 @@
 """Command line entry point."""
 
 import argparse
+import json
 import sys
 from collections.abc import Iterable, Sequence
 from contextlib import ExitStack
+from dataclasses import asdict
+from datetime import datetime, timezone
+from importlib import metadata
 from pathlib import Path
+from typing import Any
 
-from bdq_qc.ffdq import Context, Provider, Registry, discover, standard_tests
+from bdq_qc.baseline import BDQ_BASELINE
+from bdq_qc.ffdq import Context, DQResponse, Provider, Registry, discover, standard_tests
 from bdq_qc.providers import CachedProvider, HttpProvider, ReplayProvider
 
 from . import __version__
 from .ingest import read_delimited
 from .model import RecordFilter
 from .policy import PlannedTest, TestPlan, TestStatus, build_plan, load_definitions
+from .report import ReportInfo, render_markdown, render_text
 from .run import (
     AmendedCsv,
     Binding,
+    MeasureSpec,
     RecordResponse,
     RecordResult,
     RunSummary,
     Unable,
     bind_test,
+    evaluate_measures,
     execute,
+    needed_guids,
     parse_parameters,
+    plan_measures,
     split_items,
     write_changes,
     write_jsonl,
@@ -44,23 +55,36 @@ def _with_providers(registry: Registry, replay: Sequence[str], live: Sequence[st
     return registry.bind(Context(providers))
 
 
-def _select(registry: Registry, requested: Sequence[str]) -> list[str]:
-    """Test labels or GUIDs, comma-separated or repeated; ``all`` is every SingleRecord Test."""
+def _select(registry: Registry, requested: Sequence[str]) -> tuple[list[str], list[PlannedTest]]:
+    """Test labels or GUIDs, comma-separated or repeated; ``all`` is every implemented Test.
+
+    Returns the SingleRecord Test labels and the MultiRecord Measures.
+    """
     names = [n.strip() for item in requested for n in item.split(",") if n.strip()]
+    known = {key: t for t in standard_tests() for key in (t.label, t.guid)}
     chosen: list[str] = []
+    measures: dict[str, PlannedTest] = {}
+
+    def add_measure(label: str, guid: str, kind: str) -> None:
+        measures.setdefault(
+            guid, PlannedTest(label, guid, kind, "MeasurementPolicy", TestStatus.MULTIRECORD)
+        )
+
     for name in names:
         if name == "all":
-            chosen += [
-                label
-                for label in registry.labels()
-                if registry.info(label).resource_type == "SingleRecord"
-            ]
+            for label in registry.labels():
+                info = registry.info(label)
+                if info.resource_type == "SingleRecord":
+                    chosen.append(label)
+                else:
+                    add_measure(info.label, info.guid, info.kind)
             continue
-        info = registry.info(name)  # unknown names raise
-        if info.resource_type != "SingleRecord":
-            raise ValueError(f"{info.label} is a {info.resource_type} Test; not supported yet")
-        chosen.append(info.label)
-    return list(dict.fromkeys(chosen))
+        standard = known.get(name)
+        if standard is not None and standard.resource_type != "SingleRecord":
+            add_measure(standard.label, standard.guid, standard.kind)
+            continue
+        chosen.append(registry.info(name).label)  # unknown names raise
+    return list(dict.fromkeys(chosen)), list(measures.values())
 
 
 def _plan_items(
@@ -69,18 +93,19 @@ def _plan_items(
     labels: Sequence[str],
     dataset_terms: Sequence[str],
     parameters: dict[str, str],
+    measures: Sequence[PlannedTest] = (),
 ) -> tuple[list[Binding | Unable], list[PlannedTest]]:
-    """Items to run in order (plan first, then explicit Tests), and Measures deferred to W5."""
+    """Items to run in order (plan first, then explicit Tests), and the Measures selected."""
     by_guid = {t.guid: t for t in standard_tests()}
     items: list[Binding | Unable] = []
-    deferred: list[PlannedTest] = []
+    selected: dict[str, PlannedTest] = {}
     seen: set[str] = set()
     for test in plan.tests if plan else ():
         seen.add(test.guid)
         if test.status is TestStatus.RUNNABLE:
             items.append(bind_test(registry.info(test.guid), dataset_terms, parameters))
         elif test.status is TestStatus.MULTIRECORD:
-            deferred.append(test)
+            selected[test.guid] = test
         else:
             standard = by_guid.get(test.guid)
             reason = (
@@ -97,10 +122,14 @@ def _plan_items(
         info = registry.info(label)
         if info.guid not in seen:
             items.append(bind_test(info, dataset_terms, parameters))
-    return items, deferred
+    for measure in measures:
+        selected.setdefault(measure.guid, measure)
+    return items, sorted(selected.values(), key=lambda m: m.label)
 
 
-def _preflight(items: Sequence[Binding | Unable], deferred: Sequence[PlannedTest]) -> str:
+def _preflight(
+    items: Sequence[Binding | Unable], specs: Sequence[MeasureSpec], warnings: Sequence[str]
+) -> str:
     lines = ["Preflight: Tests and their binding to the data", ""]
     for item in items:
         if isinstance(item, Unable):
@@ -108,9 +137,25 @@ def _preflight(items: Sequence[Binding | Unable], deferred: Sequence[PlannedTest
             continue
         lines.append(f"{item.label}: {item.status.value}")
         lines.extend(f"    {note}" for note in item.diagnostics())
-    if deferred:
-        lines += ["", f"{len(deferred)} MultiRecord Measures are not run yet (planned for W5)."]
+    if specs:
+        lines += ["", "Measures:"]
+        lines += [f"{s.label}: {s.state.value}" for s in specs]
+    if warnings:
+        lines += ["", *[f"warning: {w}" for w in warnings]]
     return "\n".join(lines) + "\n"
+
+
+def _provenance(started: str) -> dict[str, str]:
+    try:
+        qc = metadata.version("py-bdq-qc")
+    except metadata.PackageNotFoundError:
+        qc = "unknown"
+    return {
+        "Generated": started,
+        "py_bdq_workbench": __version__,
+        "py_bdq_qc": qc,
+        "BDQ baseline": f"{BDQ_BASELINE['repository']} {BDQ_BASELINE['commit']}",
+    }
 
 
 def _use_cases(args: argparse.Namespace) -> int:
@@ -126,8 +171,9 @@ def _run(args: argparse.Namespace, registry: Registry | None = None) -> int:
     registry = registry or discover()
     registry = _with_providers(registry, args.replay, args.live)
     resolver = TermResolver()
+    started = args.report_date or datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%SZ")
     try:
-        labels = _select(registry, args.tests)
+        labels, measures = _select(registry, args.tests)
         parameters = parse_parameters(args.param, resolver)
         filters = tuple(RecordFilter.parse(f, resolver) for f in args.filter)
         plan = None
@@ -137,7 +183,7 @@ def _run(args: argparse.Namespace, registry: Registry | None = None) -> int:
     except (KeyError, ValueError, LookupError) as error:
         print(f"bdq-workbench: {error}", file=sys.stderr)
         return 2
-    if not labels and plan is None:
+    if not labels and not measures and plan is None:
         print("bdq-workbench: no Tests selected; use --tests or --use-case", file=sys.stderr)
         return 2
     dataset = read_delimited(Path(args.input), resolver)
@@ -146,12 +192,19 @@ def _run(args: argparse.Namespace, registry: Registry | None = None) -> int:
         print(f"filters kept {filtered.kept} of {filtered.total} records", file=sys.stderr)
         for term in filtered.unknown_terms:
             print(f"warning: filter term {term} is not in the data", file=sys.stderr)
-    items, deferred = _plan_items(registry, plan, labels, dataset.terms, parameters)
+    items, chosen = _plan_items(registry, plan, labels, dataset.terms, parameters, measures)
+    specs, warnings = plan_measures(chosen, registry, items)
     if args.preflight:
-        print(_preflight(items, deferred), end="")
+        print(_preflight(items, specs, warnings), end="")
         return 0
-    if deferred:
-        print(f"note: {len(deferred)} MultiRecord Measures are not run yet", file=sys.stderr)
+    for warning in warnings:
+        print(f"warning: {warning}", file=sys.stderr)
+    has_amendments = any(
+        (i.info.kind if isinstance(i, Binding) else i.kind) == "Amendment" for i in items
+    )
+    phase = args.measure_phase or ("POST_AMENDMENT" if has_amendments else "PRE_AMENDMENT")
+    wanted = needed_guids(specs)
+    collected: dict[str, list[DQResponse[Any]]] = {}
     bindings = tuple(i for i in items if isinstance(i, Binding))
     unable = tuple(i for i in items if isinstance(i, Unable))
     summary = RunSummary(dataset.name, bindings=bindings, unable=unable)
@@ -196,9 +249,32 @@ def _run(args: argparse.Namespace, registry: Registry | None = None) -> int:
         def tee() -> Iterable[RecordResponse]:
             for response in execute(dataset, items, registry, on_result):
                 summary.add(response)
+                if (
+                    response.typed is not None
+                    and response.guid in wanted
+                    and response.phase == phase
+                ):
+                    collected.setdefault(response.guid, []).append(response.typed)
                 yield response
 
         write_jsonl(tee(), handle)
+    summary.measures = evaluate_measures(specs, collected, registry, phase)
+    if args.measures:
+        with open(args.measures, "w", encoding="utf-8", newline="\n") as out:
+            for measure in summary.measures:
+                out.write(json.dumps(asdict(measure), ensure_ascii=False) + "\n")
+    if args.report:
+        info = ReportInfo(
+            use_case=plan.use_case.name if plan else None,
+            policies=[(p.kind, len(p.test_guids)) for p in plan.policies] if plan else (),
+            filters=args.filter,
+            parameters=parameters,
+            warnings=warnings,
+            measure_phase=phase.lower().replace("_", "-") if specs else None,
+            provenance=_provenance(started),
+        )
+        render = render_text if args.report.endswith(".txt") else render_markdown
+        Path(args.report).write_text(render(summary, info), encoding="utf-8")
     text = summary.text()
     if args.summary:
         Path(args.summary).write_text(text, encoding="utf-8")
@@ -237,6 +313,14 @@ def main(argv: Sequence[str] | None = None, registry: Registry | None = None) ->
     run.add_argument("-o", "--output", default="bdq-responses.jsonl", help="JSON Lines responses")
     run.add_argument("--changes", help="JSON Lines of each Amendment's proposed changes")
     run.add_argument("--amended-csv", help="CSV of the data after Amendments (canonical terms)")
+    run.add_argument("--measures", help="JSON Lines of MultiRecord Measure results")
+    run.add_argument(
+        "--measure-phase",
+        choices=["PRE_AMENDMENT", "POST_AMENDMENT"],
+        help="which Responses Measures aggregate (default: post when Amendments run)",
+    )
+    run.add_argument("--report", help="human-readable report: Markdown, or plain text if .txt")
+    run.add_argument("--report-date", help="date text for the report instead of the current time")
     run.add_argument("--summary", help="also write the text summary to this file")
     run.add_argument(
         "--param",

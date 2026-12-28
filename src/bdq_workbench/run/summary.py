@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 
 from .binding import Binding, Unable
 from .execute import RecordResponse, RecordResult
+from .measures import MeasureResult
 
 
 @dataclass
@@ -21,6 +22,7 @@ class RunSummary:
     amended_records: int = 0
     changes_applied: int = 0
     conflicts: int = 0
+    measures: list[MeasureResult] = field(default_factory=list)
 
     def text(self) -> str:
         lines = [
@@ -44,6 +46,13 @@ class RunSummary:
                 "",
                 f"Amendments: {self.changes_applied} changes applied in {self.amended_records} "
                 f"records; {self.conflicts} conflicting proposals not applied",
+            ]
+        if self.measures:
+            lines += ["", "Measures:"]
+            lines += [
+                f"  {m.label}: {m.result if m.result is not None else m.status}"
+                f" ({m.inputs} Responses)"
+                for m in self.measures
             ]
         if self.unable:
             lines += ["", f"Tests that could not run ({len(self.unable)}), UNABLE_TO_RUN:"]
