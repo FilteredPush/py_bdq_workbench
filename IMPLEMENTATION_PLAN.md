@@ -369,6 +369,14 @@ each pinned to a `py_bdq_qc` release.
   for CSV/TSV, NUL-safe on Python 3.10 to 3.13, with per-record source line.
   Both BDQ conformance files (1151 and 199 rows, NULs intact) are read back
   exactly. Empty cells stay empty strings; short rows leave cells absent (`None`).
+- **W2 (2026-12-28): done, WB-A met.** `bdq_workbench.run`: `bind_test`
+  (BOUND/PARTIAL/UNBOUND from `TestInfo` and the dataset's terms, with
+  diagnostics), a single-worker `execute` (record order then Test order, one
+  Response per record per Test), JSON Lines output with provenance, and a
+  streaming text summary. `bdq-workbench run FILE --tests ... [--param --filter
+  --replay --live]`. Only SingleRecord Tests are accepted until W5. The
+  installed `py_bdq_qc` currently registers 25 Tests (the date, scientific name
+  and georeference Tests are not yet in its master).
 
 ## 6. Cross-project agreements
 

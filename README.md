@@ -14,6 +14,20 @@ Status: early development. See [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md)
 for the design, the steps (W0 onward) and the markers (WB-A to WB-E) that the
 `py_bdq_qc` plan depends on.
 
+## Usage (W2)
+
+Run SingleRecord Tests on a CSV/TSV file whose headers are Darwin Core terms:
+
+```
+bdq-workbench run occurrences.csv --tests all -o responses.jsonl
+bdq-workbench run occurrences.csv --tests VALIDATION_SEX_STANDARD \
+    --param bdqval:sourceAuthority=... --replay gbif-vocabularies=vocab.json
+```
+
+Options: `--tests` (labels, GUIDs or `all`), `--param TERM=VALUE`,
+`--filter TERM=V1|V2`, `--replay NAME=FILE`, `--live NAME`, `--summary FILE`.
+Output is one JSON line per record and Test, and a text summary on stdout.
+
 ## Development
 
 ```
