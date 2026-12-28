@@ -10,7 +10,7 @@ runs them in the BDQ phases, aggregates the Responses into MultiRecord Measures,
 and reports the results. It is the Python counterpart of the Java
 [bdq_workbench](https://github.com/FilteredPush/bdq_workbench).
 
-Status: early development (W0 to W5b implemented). See [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md)
+Status: early development (W0 to W6 implemented). See [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md)
 for the design, the steps (W0 onward) and the markers (WB-A to WB-E) that the
 `py_bdq_qc` plan depends on.
 
@@ -80,7 +80,14 @@ Apache License 2.0; see [LICENSE](LICENSE).
 
 ### Measures and reports
 
-`--tests` also accepts MultiRecord Measure labels or GUIDs (and `all` includes the Measures of the implemented Tests). Measures aggregate the Responses of their Validation (post-amendment when Amendments run; `--measure-phase PRE_AMENDMENT|POST_AMENDMENT` overrides). `--measures FILE` writes their results as JSON Lines; `--report FILE` writes a human-readable report (Markdown, or plain text for `.txt`).
+`--tests` also accepts MultiRecord Measure labels or GUIDs (and `all` includes the Measures of the implemented Tests). Measures aggregate the Responses of their Validation (post-amendment when Amendments run; `--measure-phase PRE_AMENDMENT|POST_AMENDMENT` overrides). `--measures FILE` writes their results as JSON Lines; `--report FILE` writes a human-readable report: Markdown, plain text for `.txt`, or a self-contained HTML report with inline SVG charts for `.html` (no scripts and no network access).
+
+Other reports, all built from the same run summary:
+
+- `--rdf FILE` writes RDF of the run, its Use Case, Tests (`bdqtest` IRIs, `bdqffdq` classes, version IRIs, the implementation named) and Measures, as Turtle, or JSON-LD for `.jsonld`. It uses `rdflib`, which is a core dependency because the packaged baseline is RDF.
+- `--xlsx FILE` writes an Excel workbook (Summary, Tests, Measures, Amendments, Attention, Validations, Issues, Amendment Responses, Unresolved, Initial Values, and Final Values with `--amended-csv`). It needs the optional extra: `pip install 'py-bdq-workbench[xlsx]'`; without it `--xlsx` stops with a one-line error. Data sheets stream and stop at 100,000 rows with a note; the JSON Lines hold everything.
+
+Records marked as synthetic or modified example data under the BDQ synthetic-data guide (`collectionCode` "Synthetic Example" or "Modified Example", the guide's `collectionID` values, `relationshipOfResource`, or the `example.org` institution) are counted, and a warning at the head of every report and the text summary says such data is not actual biodiversity data. Every report ends with provenance: workbench, `py_bdq_qc` and baseline versions, input file name and SHA-256, provider configuration and date. With `--report-date TEXT` fixing the date, the same run gives byte-identical reports in every format (XLSX archive timestamps and properties are fixed).
 
 ### Conformance with `bdq-run`
 

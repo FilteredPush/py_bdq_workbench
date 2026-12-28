@@ -4,9 +4,22 @@ from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 
+from ..model import Record, SyntheticMarkers, describe_record
 from .binding import Binding, Unable
 from .execute import RecordResponse, RecordResult
 from .measures import MeasureResult
+
+ATTENTION_CAP = 100
+ATTENTION_RESULTS = ("NOT_COMPLIANT", "POTENTIAL_ISSUE")
+
+
+@dataclass(frozen=True)
+class Attention:
+    """A record with a NOT_COMPLIANT or POTENTIAL_ISSUE result before amendment."""
+
+    record: int
+    name: str
+    labels: tuple[str, ...]
 
 
 @dataclass
@@ -24,6 +37,10 @@ class RunSummary:
     changes_applied: int = 0
     conflicts: int = 0
     measures: list[MeasureResult] = field(default_factory=list)
+    attention: list[Attention] = field(default_factory=list)  # the first ATTENTION_CAP records
+    attention_total: int = 0
+    markers: SyntheticMarkers | None = None
+    amended_by: dict[str, Counter[str]] = field(default_factory=dict)  # Test -> term -> changes
 
     def text(self) -> str:
         lines = [
@@ -31,8 +48,12 @@ class RunSummary:
             f"Records: {self.records}",
             f"Tests: {len(self.bindings) + len(self.unable)}",
             f"Responses: {self.responses}",
-            "",
         ]
+        if self.markers is not None:
+            lines.append(f"Synthetic or modified example data: {self.markers.summary_line()}")
+            if self.markers.marked:
+                lines.append(f"WARNING: {self.markers.warning()}")
+        lines.append("")
         for binding in self.bindings:
             counts = self.by_test.get(binding.label, Counter())
             shown = ", ".join(f"{k}={v}" for k, v in sorted(counts.items())) or "no responses"
@@ -71,6 +92,21 @@ class RunSummary:
         self.amended_records += 1 if applied else 0
         self.changes_applied += len(applied)
         self.conflicts += len(result.changes) - len(applied)
+        for change in applied:
+            self.amended_by.setdefault(change.label, Counter())[change.term] += 1
+        labels = tuple(
+            dict.fromkeys(
+                r.label
+                for r in result.responses
+                if r.phase == "PRE_AMENDMENT" and r.result in ATTENTION_RESULTS
+            )
+        )
+        if labels:
+            self.attention_total += 1
+            if len(self.attention) < ATTENTION_CAP:
+                source = result.responses[0].source
+                name = describe_record(Record(result.record, result.initial, source))
+                self.attention.append(Attention(result.record, name, labels))
 
     def add(self, response: RecordResponse) -> None:
         self.records = max(self.records, response.record)
