@@ -377,6 +377,19 @@ each pinned to a `py_bdq_qc` release.
   --replay --live]`. Only SingleRecord Tests are accepted until W5. The
   installed `py_bdq_qc` currently registers 25 Tests (the date, scientific name
   and georeference Tests are not yet in its master).
+- **W3 (2026-12-28): done.** `bdq_workbench.policy`: `Definitions` reads Use
+  Cases and Policies (`bdqffdq:hasUseCase`, `includedInPolicy`) with rdflib from
+  the packaged `bdqtest.ttl` and `bdquc.ttl` (copied from tdwg/bdq at the
+  `bdq_qc.baseline` commit, hashes in `data/provenance.json`, checked by a test
+  against the pin) or from `--definitions` files. Use Cases are found by name,
+  label or IRI in either scheme, versioned or not (as the Java resolver does).
+  `build_plan` orders Tests by Policy kind then label and classifies each as
+  RUNNABLE, UNIMPLEMENTED (reported `UNABLE_TO_RUN` per record), MULTIRECORD
+  (W5) or UNKNOWN. Policy sizes match the RDF labels, e.g. Alien-Species 32
+  validations, 2 issues, 10 amendments, 64 measures. The RDF Policies carry
+  no Parameter values, so Parameters come from `--param` or the defaults. New:
+  `use-cases`, `run --use-case --definitions --preflight`. Not yet compared
+  against a Java run; do that in W12.
 
 ## 6. Cross-project agreements
 

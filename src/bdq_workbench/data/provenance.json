@@ -1,0 +1,8 @@
+{
+  "source": "https://github.com/tdwg/bdq/tree/master/tg2/_review/dist",
+  "baseline_commit": "6c8c781ab9db5a322de7096bc52b9c755823f68f",
+  "files": {
+    "bdqtest.ttl": "e3f84ed025e46612a3ddad4c53b76934069aa7fe5ee2e99c09c24b73beefea96",
+    "bdquc.ttl": "61b7b08e78f6066f7486fa0eb301d26e5ab26be92bfd107d4c5adc0efb253997"
+  }
+}

@@ -40,7 +40,7 @@ bdq-workbench = "bdq_workbench.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-bdq_workbench = ["py.typed"]
+bdq_workbench = ["py.typed", "data/*.ttl", "data/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

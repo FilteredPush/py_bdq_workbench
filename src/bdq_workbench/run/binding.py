@@ -76,3 +76,14 @@ def bind_test(
         missing,
         unset,
     )
+
+
+@dataclass(frozen=True)
+class Unable:
+    """A selected Test that cannot run; each record gets an ``UNABLE_TO_RUN`` Response."""
+
+    label: str
+    guid: str
+    version: str
+    kind: str
+    reason: str

@@ -11,7 +11,9 @@ from typing import Any
 from bdq_qc.ffdq import DQResponse, Registry
 
 from ..model import Dataset, SourceRef
-from .binding import Binding
+from .binding import Binding, Unable
+
+UNABLE_TO_RUN = "UNABLE_TO_RUN"
 
 
 @dataclass(frozen=True)
@@ -54,10 +56,23 @@ def to_record_response(
 
 
 def execute(
-    dataset: Dataset, bindings: Sequence[Binding], registry: Registry
+    dataset: Dataset, items: Sequence[Binding | Unable], registry: Registry
 ) -> Iterator[RecordResponse]:
-    """Run the bindings on each record, record by record, Tests in the given order."""
+    """Run the items on each record, record by record, in the given order."""
     for record in dataset.records():
-        for binding in bindings:
-            response = registry.run_test(binding.info.guid, record.values, binding.parameters)
-            yield to_record_response(binding, record.number, record.source, response)
+        for item in items:
+            if isinstance(item, Unable):
+                yield RecordResponse(
+                    record.number,
+                    record.source,
+                    item.label,
+                    item.guid,
+                    item.version,
+                    item.kind,
+                    UNABLE_TO_RUN,
+                    None,
+                    item.reason,
+                )
+                continue
+            response = registry.run_test(item.info.guid, record.values, item.parameters)
+            yield to_record_response(item, record.number, record.source, response)

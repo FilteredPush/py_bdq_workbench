@@ -5,13 +5,23 @@ import sys
 from collections.abc import Iterable, Sequence
 from pathlib import Path
 
-from bdq_qc.ffdq import Context, Provider, Registry, discover
+from bdq_qc.ffdq import Context, Provider, Registry, discover, standard_tests
 from bdq_qc.providers import CachedProvider, HttpProvider, ReplayProvider
 
 from . import __version__
 from .ingest import read_delimited
 from .model import RecordFilter
-from .run import RecordResponse, RunSummary, bind_test, execute, parse_parameters, write_jsonl
+from .policy import PlannedTest, TestPlan, TestStatus, build_plan, load_definitions
+from .run import (
+    Binding,
+    RecordResponse,
+    RunSummary,
+    Unable,
+    bind_test,
+    execute,
+    parse_parameters,
+    write_jsonl,
+)
 from .terms import TermResolver
 
 
@@ -48,6 +58,65 @@ def _select(registry: Registry, requested: Sequence[str]) -> list[str]:
     return list(dict.fromkeys(chosen))
 
 
+def _plan_items(
+    registry: Registry,
+    plan: TestPlan | None,
+    labels: Sequence[str],
+    dataset_terms: Sequence[str],
+    parameters: dict[str, str],
+) -> tuple[list[Binding | Unable], list[PlannedTest]]:
+    """Items to run in order (plan first, then explicit Tests), and Measures deferred to W5."""
+    by_guid = {t.guid: t for t in standard_tests()}
+    items: list[Binding | Unable] = []
+    deferred: list[PlannedTest] = []
+    seen: set[str] = set()
+    for test in plan.tests if plan else ():
+        seen.add(test.guid)
+        if test.status is TestStatus.RUNNABLE:
+            items.append(bind_test(registry.info(test.guid), dataset_terms, parameters))
+        elif test.status is TestStatus.MULTIRECORD:
+            deferred.append(test)
+        else:
+            standard = by_guid.get(test.guid)
+            reason = (
+                "no implementation of this Test is installed"
+                if test.status is TestStatus.UNIMPLEMENTED
+                else "the Policy names a Test the standard baseline does not list"
+            )
+            items.append(
+                Unable(
+                    test.label, test.guid, standard.version if standard else "", test.kind, reason
+                )
+            )
+    for label in labels:
+        info = registry.info(label)
+        if info.guid not in seen:
+            items.append(bind_test(info, dataset_terms, parameters))
+    return items, deferred
+
+
+def _preflight(items: Sequence[Binding | Unable], deferred: Sequence[PlannedTest]) -> str:
+    lines = ["Preflight: Tests and their binding to the data", ""]
+    for item in items:
+        if isinstance(item, Unable):
+            lines.append(f"{item.label}: UNABLE_TO_RUN ({item.reason})")
+            continue
+        lines.append(f"{item.label}: {item.status.value}")
+        lines.extend(f"    {note}" for note in item.diagnostics())
+    if deferred:
+        lines += ["", f"{len(deferred)} MultiRecord Measures are not run yet (planned for W5)."]
+    return "\n".join(lines) + "\n"
+
+
+def _use_cases(args: argparse.Namespace) -> int:
+    definitions = load_definitions([Path(f) for f in args.definitions])
+    for use_case in definitions.use_cases:
+        policies = definitions.policies_for(use_case)
+        sizes = ", ".join(f"{p.kind.removesuffix('Policy')}={len(p.test_guids)}" for p in policies)
+        print(f"{use_case.name}\t{use_case.label}\t{sizes}")
+    return 0
+
+
 def _run(args: argparse.Namespace, registry: Registry | None = None) -> int:
     registry = registry or discover()
     registry = _with_providers(registry, args.replay, args.live)
@@ -56,25 +125,34 @@ def _run(args: argparse.Namespace, registry: Registry | None = None) -> int:
         labels = _select(registry, args.tests)
         parameters = parse_parameters(args.param, resolver)
         filters = tuple(RecordFilter.parse(f, resolver) for f in args.filter)
+        plan = None
+        if args.use_case:
+            definitions = load_definitions([Path(f) for f in args.definitions])
+            plan = build_plan(definitions, definitions.find_use_case(args.use_case), registry)
     except (KeyError, ValueError, LookupError) as error:
         print(f"bdq-workbench: {error}", file=sys.stderr)
         return 2
-    if not labels:
-        print("bdq-workbench: no Tests selected; use --tests", file=sys.stderr)
+    if not labels and plan is None:
+        print("bdq-workbench: no Tests selected; use --tests or --use-case", file=sys.stderr)
         return 2
-    path = Path(args.input)
-    dataset = read_delimited(path, resolver)
+    dataset = read_delimited(Path(args.input), resolver)
     if filters:
         dataset, filtered = dataset.filtered(filters)
         print(f"filters kept {filtered.kept} of {filtered.total} records", file=sys.stderr)
         for term in filtered.unknown_terms:
             print(f"warning: filter term {term} is not in the data", file=sys.stderr)
-    bindings = tuple(bind_test(registry.info(label), dataset.terms, parameters) for label in labels)
-    responses: Iterable[RecordResponse] = execute(dataset, bindings, registry)
-    summary = RunSummary(dataset.name, bindings=bindings)
+    items, deferred = _plan_items(registry, plan, labels, dataset.terms, parameters)
+    if args.preflight:
+        print(_preflight(items, deferred), end="")
+        return 0
+    if deferred:
+        print(f"note: {len(deferred)} MultiRecord Measures are not run yet", file=sys.stderr)
+    bindings = tuple(i for i in items if isinstance(i, Binding))
+    unable = tuple(i for i in items if isinstance(i, Unable))
+    summary = RunSummary(dataset.name, bindings=bindings, unable=unable)
 
     def tee() -> Iterable[RecordResponse]:
-        for response in responses:
+        for response in execute(dataset, items, registry):
             summary.add(response)
             yield response
 
@@ -101,6 +179,19 @@ def main(argv: Sequence[str] | None = None, registry: Registry | None = None) ->
         default=[],
         metavar="LABEL[,LABEL]",
         help="Test labels or GUIDs; 'all' for every implemented SingleRecord Test",
+    )
+    run.add_argument("--use-case", metavar="NAME", help="Use Case whose Policies select the Tests")
+    run.add_argument(
+        "--definitions",
+        action="append",
+        default=[],
+        metavar="FILE",
+        help="RDF files of Use Cases and Policies instead of the packaged baseline",
+    )
+    run.add_argument(
+        "--preflight",
+        action="store_true",
+        help="show the Tests and their binding to the data without running",
     )
     run.add_argument("-o", "--output", default="bdq-responses.jsonl", help="JSON Lines responses")
     run.add_argument("--summary", help="also write the text summary to this file")
@@ -132,7 +223,11 @@ def main(argv: Sequence[str] | None = None, registry: Registry | None = None) ->
         metavar="NAME",
         help="answer provider NAME from the live service; repeatable",
     )
+    cases = commands.add_parser("use-cases", help="list the Use Cases and their Policy sizes")
+    cases.add_argument("--definitions", action="append", default=[], metavar="FILE")
     args = parser.parse_args(argv)
+    if args.command == "use-cases":
+        return _use_cases(args)
     if args.command == "run":
         return _run(args, registry)
     parser.print_usage(sys.stderr)

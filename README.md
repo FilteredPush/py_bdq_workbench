@@ -14,7 +14,7 @@ Status: early development. See [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md)
 for the design, the steps (W0 onward) and the markers (WB-A to WB-E) that the
 `py_bdq_qc` plan depends on.
 
-## Usage (W2)
+## Usage
 
 Run SingleRecord Tests on a CSV/TSV file whose headers are Darwin Core terms:
 
@@ -23,6 +23,12 @@ bdq-workbench run occurrences.csv --tests all -o responses.jsonl
 bdq-workbench run occurrences.csv --tests VALIDATION_SEX_STANDARD \
     --param bdqval:sourceAuthority=... --replay gbif-vocabularies=vocab.json
 ```
+
+Select Tests by Use Case from the packaged BDQ baseline RDF: `bdq-workbench use-cases`
+lists them; `bdq-workbench run FILE --use-case Alien-Species` runs the Use Case's
+implemented SingleRecord Tests and gives every record an `UNABLE_TO_RUN` Response for
+Tests with no implementation; `--preflight` shows the binding without running;
+`--definitions FILE` supplies other RDF. MultiRecord Measures arrive with W5.
 
 Options: `--tests` (labels, GUIDs or `all`), `--param TERM=VALUE`,
 `--filter TERM=V1|V2`, `--replay NAME=FILE`, `--live NAME`, `--summary FILE`.
