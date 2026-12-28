@@ -75,7 +75,8 @@ roll results back up to the grain record.
 
 Options: `--tests` (labels, GUIDs or `all`), `--param TERM=VALUE`,
 `--filter TERM=V1|V2`, `--live NAME`, `--replay NAME=FILE`, `--summary FILE`,
-`--workers N` and `--no-dedup`.
+`--workers N`, `--processes N`, `--no-dedup`, `--network-limit N`, `--retries N`,
+`--retry-delay SECONDS`, `--lane TEST=cpu|network` and `--progress`.
 Output is one JSON line per record and Test, and a text summary on stdout.
 
 ### Speed
@@ -90,6 +91,31 @@ reports) is byte-identical for every `--workers` and with or without `--no-dedup
 runs each Test on every record. Threads share one interpreter lock, so they pay off for
 Tests that wait on a service, not for pure-Python ones. `python scripts/benchmark.py`
 prints the speedups (it is not run by CI).
+
+`--processes N` runs the Tests on N worker processes instead (not combined with
+`--workers`). Each worker builds its own provider context and registry from the
+`--replay` / `--live` options, so nothing live is pickled and provider caches are per
+process and last for the run; units of work are plain data (Test GUID, Parameters,
+declared values). The main process still reads the records, assembles the Responses in
+record and Test order, and writes the output, so the output is byte-identical to the
+serial run (`--start-method spawn` and `fork` are both tested). It helps only when the
+Tests themselves dominate the run: the pure-Python Tests here cost well under a
+millisecond each, so the main process's own work (building and writing Responses, counting
+Measures, the summary) limits the gain; see the plan for measurements.
+
+Tests that consult a provider run in the *network* lane, the others in the *cpu* lane
+(`--lane` overrides it). A provider call that raises `ServiceUnavailable` is a service
+failure: the call is retried after an exponential backoff with jitter (`--retries`,
+`--retry-delay`), the lane's concurrency limit (`--network-limit`, default the workers)
+is halved and regained one per success, and after five consecutive failures a circuit
+breaker holds the lane for a doubling cooldown, then lets one probe through. A lane that
+keeps failing is abandoned: its remaining calls answer `EXTERNAL_PREREQUISITES_NOT_MET`
+without being made. A Test that returns that status for another reason is never retried.
+`--progress` reports progress and run statistics on standard error (trouble is always
+reported). Memory does not grow with the input except for the Responses the Measures need
+and the memo, which is emptied past 500,000 entries. `python scripts/scale_benchmark.py`
+generates a large synthetic file and reports throughput, speedup, peak memory and output
+hashes for per-record, dedup, threads and processes (not run by CI).
 
 ## Development
 
