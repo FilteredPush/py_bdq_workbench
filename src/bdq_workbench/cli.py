@@ -477,6 +477,10 @@ def main(
     single.add_argument(
         "--show", type=int, default=10, metavar="N", help="Responses to list (default 10)"
     )
+    gui = commands.add_parser(
+        "gui", help="open the desktop GUI (needs tkinter and a display; same as bdq-workbench-gui)"
+    )
+    gui.add_argument("dataset", nargs="?", help="a dataset to open at start")
     cases = commands.add_parser("use-cases", help="list the Use Cases and their Policy sizes")
     cases.add_argument("--definitions", action="append", default=[], metavar="FILE")
     inspect = commands.add_parser(
@@ -506,6 +510,10 @@ def main(
         return _inspect(args)
     if args.command == "suggest-view":
         return _suggest_view(args)
+    if args.command == "gui":
+        from .gui import main as gui_main
+
+        return gui_main([args.dataset] if args.dataset else [])
     if args.command == "use-cases":
         return _use_cases(args)
     if args.command == "parameters":

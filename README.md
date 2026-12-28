@@ -121,7 +121,7 @@ hashes for per-record, dedup, threads and processes (not run by CI).
 
 ### Application facade, parameter files and single-Test runs
 
-`bdq_workbench.app` is the library behind the command line and the planned GUI (W11); it
+`bdq_workbench.app` is the library behind the command line and the desktop GUI; it
 imports no GUI toolkit. `Workbench.prepare` opens, filters and binds (the preflight:
 `rows()`, `text()`), `Workbench.run` runs and writes the outputs, and `run_isolated` runs
 one Test alone and keeps its Responses. Each takes a `ProgressListener` (phases, records
@@ -138,6 +138,22 @@ bdq-workbench run-test occurrences.csv VALIDATION_SEX_STANDARD --limit 100 --sho
 
 A parameter file is YAML (`bdq_parameters: 1`, `parameters: {term: value}`); `--param`
 overrides it. `--exclude` and `--skip-unbound` leave Tests out after preflight.
+
+### Desktop GUI
+
+```
+bdq-workbench-gui [DATASET]      # or: bdq-workbench gui [DATASET]
+```
+
+A tkinter window over the same facade, in the workflow order of its tabs: dataset (CSV/TSV,
+Darwin Core Archive or Data Package), Use Case and Tests, record filters, dataset view,
+Parameters, preflight grid and run (live phases, progress, Cancel; a Test can also be run
+alone on the first N records), and results (summary, files written, open the report).
+Long work runs on a worker thread. tkinter is optional: without it (on Debian/Ubuntu,
+`sudo apt install python3-tk`) or without a display the command prints a message and exits
+with status 2; everything else works. The logic is in `bdq_workbench.gui.viewmodels`, which
+does not import tkinter. CI runs the window under Xvfb (`xvfb-run -a pytest
+tests/test_gui_display.py`).
 
 ## Development
 

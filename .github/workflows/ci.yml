@@ -69,5 +69,29 @@ jobs:
           /tmp/wheel-check/bin/pip install /tmp/py_bdq_qc
           /tmp/wheel-check/bin/pip install dist/*.whl
           /tmp/wheel-check/bin/bdq-workbench --version
+          /tmp/wheel-check/bin/bdq-workbench-gui --version
           /tmp/wheel-check/bin/pip install "$(ls dist/*.whl)[xlsx]"
           /tmp/wheel-check/bin/python -c "import openpyxl"
+
+  gui:
+    # The real window, driven in code under a virtual display (Xvfb). The tests skip
+    # without a display, so this job fails if any of them were skipped.
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the branch
+        run: git clone --depth=1 --branch "${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}" "https://github.com/${GITHUB_REPOSITORY}" .
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install Xvfb and tkinter
+        run: sudo apt-get update && sudo apt-get install -y xvfb python3-tk
+      - name: Install py_bdq_qc (not yet on PyPI)
+        run: |
+          git clone --depth=1 https://github.com/FilteredPush/py_bdq_qc /tmp/py_bdq_qc
+          python -m pip install -e /tmp/py_bdq_qc
+      - run: python -m pip install -e '.[test]'
+      - name: Display smoke test
+        run: |
+          python -c "import tkinter; print('tk', tkinter.TkVersion)"
+          xvfb-run -a python -m pytest tests/test_gui_display.py -rs | tee gui-test.log
+          if grep -q -i skipped gui-test.log; then echo "display tests were skipped"; exit 1; fi
