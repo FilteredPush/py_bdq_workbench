@@ -36,12 +36,14 @@ def digest(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def run_all(tmp_path: Path, rows: list[dict[str, str]]) -> dict[str, dict[str, str]]:
+def run_all(
+    tmp_path: Path, rows: list[dict[str, str]], configs: dict[str, list[str]] = CONFIGS
+) -> dict[str, dict[str, str]]:
     """Run every implemented Test under each configuration; the digest of every output."""
     data = tmp_path / "data.csv"
     write_dataset(data, rows)
     found: dict[str, dict[str, str]] = {}
-    for name, extra in CONFIGS.items():
+    for name, extra in configs.items():
         out = tmp_path / name
         out.mkdir()
         paths = {o: out / f"x{o.strip('-')}.out" for o in OUTPUTS}

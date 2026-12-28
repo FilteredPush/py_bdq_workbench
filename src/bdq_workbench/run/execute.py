@@ -21,7 +21,8 @@ from .phases import (
     apply_proposal,
     order_amendments,
 )
-from .schedule import DEFAULT_CHUNK, Call, Failure, Runner, invoke_test
+from .resilience import RunStats
+from .schedule import DEFAULT_CHUNK, Call, Failure, Runner, Scheduling, invoke_test
 
 UNABLE_TO_RUN = "UNABLE_TO_RUN"
 ERROR = "ERROR"  # a Test raised or returned a non-Response; the run goes on
@@ -248,19 +249,25 @@ def execute(
     workers: int = 1,
     dedup: bool = True,
     chunk: int = DEFAULT_CHUNK,
+    scheduling: Scheduling | None = None,
+    stats: RunStats | None = None,
 ) -> Iterator[RecordResponse]:
     """Run the items on each record; yield the Responses in record and Test order.
 
     The Responses equal those of running every Test on every record directly, for any
-    ``workers`` and ``dedup`` (see ``schedule.py``).
+    ``workers`` (threads), ``scheduling.processes`` and ``dedup`` (see ``schedule.py``).
+    Records are read and their Responses yielded a chunk at a time, so memory does not
+    grow with the input except through what the caller keeps. The per-record debugging
+    run (``dedup`` off, one worker) calls the registry directly, without retries.
     """
+    parallel = workers > 1 or (scheduling is not None and scheduling.processes > 1)
     checks, amendments, _ = split_items(items)
     counting = counting_items(items)
     runner = None
-    if dedup or workers > 1:
-        runner = Runner(registry, dedup, workers)
+    if dedup or parallel:
+        runner = Runner(registry, dedup, workers, scheduling, stats)
     try:
-        for batch in _batches(dataset, chunk if workers > 1 else 1):
+        for batch in _batches(dataset, chunk if parallel else 1):
             if runner is not None:
                 runner.prepare(batch, checks, amendments)
             for record in batch:
@@ -274,6 +281,8 @@ def execute(
                     counting,
                     runner.call if runner is not None else None,
                 )
+                if stats is not None:
+                    stats.records += 1
                 if on_result:
                     on_result(result)
                 yield from result.responses

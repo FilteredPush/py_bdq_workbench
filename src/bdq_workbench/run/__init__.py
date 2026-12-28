@@ -2,6 +2,7 @@
 
 from .amended import AmendedCsv
 from .binding import Binding, BindingStatus, Unable, bind_test, parse_parameters
+from .dispatch import RegistryFactory, build_context
 from .execute import (
     ERROR,
     UNABLE_TO_RUN,
@@ -22,9 +23,22 @@ from .measures import (
 )
 from .output import read_jsonl, write_changes, write_jsonl
 from .phases import Change
+from .progress import Progress
+from .resilience import CPU, LANES, NETWORK, RetryPolicy, RunStats, observe_context
+from .schedule import Scheduling
 from .summary import Attention, RunSummary, summarize
 
 __all__ = [
+    "Progress",
+    "CPU",
+    "LANES",
+    "NETWORK",
+    "RegistryFactory",
+    "RetryPolicy",
+    "RunStats",
+    "Scheduling",
+    "build_context",
+    "observe_context",
     "MeasureResult",
     "MeasureSpec",
     "MeasureState",

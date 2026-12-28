@@ -4,6 +4,7 @@ import argparse
 import json
 import sys
 from collections.abc import Iterable, Mapping, Sequence
+from concurrent.futures.process import BrokenProcessPool
 from contextlib import ExitStack
 from dataclasses import asdict
 from datetime import datetime, timezone
@@ -12,14 +13,12 @@ from typing import Any
 
 from bdq_qc.ffdq import (
     ConfigurationError,
-    Context,
     Registry,
     SourcedResponse,
     discover,
     multirecord_measures,
     standard_tests,
 )
-from bdq_qc.providers import replay_context, standard_context
 
 from . import __version__
 from .ingest import (
@@ -48,14 +47,21 @@ from .run import (
     AmendedCsv,
     Binding,
     MeasureSpec,
+    Progress,
     RecordResponse,
     RecordResult,
+    RegistryFactory,
+    RetryPolicy,
+    RunStats,
     RunSummary,
+    Scheduling,
     Unable,
     bind_test,
+    build_context,
     evaluate_measures,
     execute,
     needed_guids,
+    observe_context,
     parse_parameters,
     plan_measures,
     split_items,
@@ -64,30 +70,7 @@ from .run import (
 )
 from .terms import TermResolver
 
-
-def _context(
-    replay: Sequence[str], live: Sequence[str], options: Mapping[str, Any] | None = None
-) -> Context:
-    """The provider context: strict replay when ``--replay`` is given, else cached live.
-
-    Construction does no network I/O. ``--replay`` is for development only; it answers
-    from recorded files and never falls back to the network.
-    """
-    if replay:
-        fixtures: dict[str, str] = {}
-        for item in replay:
-            name, separator, path = item.partition("=")
-            if not separator or not name or not path:
-                raise ValueError(f"--replay expects NAME=FILE, not {item!r}")
-            fixtures[name] = path
-        try:
-            context = replay_context(fixtures)
-        except (OSError, ValueError, KeyError) as error:
-            raise ConfigurationError(f"cannot read a --replay fixture: {error}") from error
-        if live:
-            context = standard_context(live, extra=context.providers, **(options or {}))
-        return context
-    return standard_context(live or None, **(options or {}))
+_context = build_context
 
 
 def _policies(items: Sequence[str]) -> tuple[JoinPolicy | None, dict[str, JoinPolicy]]:
@@ -284,6 +267,40 @@ def _use_cases(args: argparse.Namespace) -> int:
     return 0
 
 
+LANE_NAMES = ("cpu", "network")
+
+
+def _scheduling(args: argparse.Namespace, options: Mapping[str, Any] | None) -> Scheduling | str:
+    """The scheduling the options ask for, or the text of what is wrong with them."""
+    if args.processes < 1:
+        return "--processes must be at least 1"
+    if args.processes > 1 and args.workers > 1:
+        return "use --processes or --workers (threads), not both"
+    if args.retries < 0 or args.retry_delay < 0:
+        return "--retries and --retry-delay must not be negative"
+    if args.network_limit is not None and args.network_limit < 1:
+        return "--network-limit must be at least 1"
+    overrides: dict[str, str] = {}
+    for item in args.lane:
+        test, equals, lane = item.rpartition("=")
+        if not equals or not test or lane not in LANE_NAMES:
+            return f"--lane expects TEST=cpu or TEST=network, not {item!r}"
+        overrides[test] = lane
+    factory = None
+    if args.processes > 1:
+        factory = RegistryFactory(
+            tuple(args.replay), tuple(args.live), tuple(sorted((options or {}).items()))
+        )
+    return Scheduling(
+        args.processes,
+        factory,
+        args.start_method,
+        args.network_limit,
+        RetryPolicy(args.retries + 1, args.retry_delay, max(10.0, args.retry_delay * 20)),
+        overrides,
+    )
+
+
 def _run(
     args: argparse.Namespace,
     registry: Registry | None = None,
@@ -291,7 +308,7 @@ def _run(
 ) -> int:
     registry = registry or discover()
     try:
-        context = _context(args.replay, args.live, provider_options)
+        context = observe_context(build_context(args.replay, args.live, provider_options))
     except (ConfigurationError, ValueError) as error:
         print(f"bdq-workbench: {error}", file=sys.stderr)
         return 2
@@ -300,6 +317,10 @@ def _run(
             "bdq-workbench: --xlsx needs openpyxl: pip install 'py-bdq-workbench[xlsx]'",
             file=sys.stderr,
         )
+        return 2
+    scheduling = _scheduling(args, provider_options)
+    if isinstance(scheduling, str):
+        print(f"bdq-workbench: {scheduling}", file=sys.stderr)
         return 2
     if args.workers < 1:
         print("bdq-workbench: --workers must be at least 1", file=sys.stderr)
@@ -389,7 +410,11 @@ def _run(
             else None
         )
 
+        stats = RunStats()
+        progress = Progress(stats, sys.stderr, enabled=args.progress)
+
         def on_result(result: RecordResult) -> None:
+            progress.tick()
             summary.add_result(result)
             if amended:
                 amended.write(result)
@@ -398,7 +423,14 @@ def _run(
 
         def tee() -> Iterable[RecordResponse]:
             for response in execute(
-                dataset, items, registry, on_result, workers=args.workers, dedup=not args.no_dedup
+                dataset,
+                items,
+                registry,
+                on_result,
+                workers=args.workers,
+                dedup=not args.no_dedup,
+                scheduling=scheduling,
+                stats=stats,
             ):
                 summary.add(response)
                 if (
@@ -412,6 +444,7 @@ def _run(
                 yield response
 
         write_jsonl(tee(), handle)
+        progress.finish()
     summary.measures = evaluate_measures(specs, collected, registry, phase)
     if args.measures:
         with open(args.measures, "w", encoding="utf-8", newline="\n") as out:
@@ -566,6 +599,55 @@ def main(
         help="threads running Tests (default 1); the output does not depend on it",
     )
     run.add_argument(
+        "--processes",
+        type=int,
+        default=1,
+        metavar="N",
+        help="worker processes running Tests (default 1), each with its own provider "
+        "context and caches; for CPU-bound Tests, where threads share one interpreter lock. "
+        "The output does not depend on it. Not combined with --workers",
+    )
+    run.add_argument(
+        "--start-method",
+        choices=("fork", "spawn", "forkserver"),
+        help="how --processes starts workers (default: the platform's)",
+    )
+    run.add_argument(
+        "--network-limit",
+        type=int,
+        metavar="N",
+        help="most concurrent calls of Tests that consult a provider (default: the workers); "
+        "halved while providers fail, restored as they recover",
+    )
+    run.add_argument(
+        "--retries",
+        type=int,
+        default=2,
+        metavar="N",
+        help="times a Test call is repeated, with exponential backoff, after a provider "
+        "reported a service failure (default 2)",
+    )
+    run.add_argument(
+        "--retry-delay",
+        type=float,
+        default=0.5,
+        metavar="SECONDS",
+        help="the first backoff, doubled each time with jitter (default 0.5)",
+    )
+    run.add_argument(
+        "--lane",
+        action="append",
+        default=[],
+        metavar="TEST=LANE",
+        help="override a Test's resource lane (cpu or network) by label or GUID; repeatable. "
+        "Tests that consult a provider are in the network lane by default",
+    )
+    run.add_argument(
+        "--progress",
+        action="store_true",
+        help="report progress every few seconds and run statistics at the end, on standard error",
+    )
+    run.add_argument(
         "--no-dedup",
         action="store_true",
         help="run each Test on every record instead of once per distinct tuple of its inputs "
@@ -633,7 +715,11 @@ def main(
     if args.command == "use-cases":
         return _use_cases(args)
     if args.command == "run":
-        return _run(args, registry, provider_options)
+        try:
+            return _run(args, registry, provider_options)
+        except BrokenProcessPool as error:
+            print(f"bdq-workbench: a worker process died: {error}", file=sys.stderr)
+            return 1
     parser.print_usage(sys.stderr)
     return 2
 
