@@ -362,6 +362,13 @@ each pinned to a `py_bdq_qc` release.
   until it is on PyPI), and a test that the workbench imports only the public
   `bdq_qc` modules (`bdq_qc`, `bdq_qc.ffdq`, `bdq_qc.providers`, `bdq_qc.baseline`).
   The baseline pin is deferred to W3, where the RDF is first packaged.
+- **W1 (2026-12-28): done.** `bdq_workbench.terms.TermResolver` (prefixed,
+  IRI and bare-local-name headers to canonical `prefix:local` terms);
+  `model` (`Record`, `Dataset` re-readable and lazily streamed, `RecordFilter`
+  with AND/OR exact match and counts, `describe_record`); `ingest.read_delimited`
+  for CSV/TSV, NUL-safe on Python 3.10 to 3.13, with per-record source line.
+  Both BDQ conformance files (1151 and 199 rows, NULs intact) are read back
+  exactly. Empty cells stay empty strings; short rows leave cells absent (`None`).
 
 ## 6. Cross-project agreements
 
