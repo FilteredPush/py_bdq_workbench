@@ -3,6 +3,7 @@
 import argparse
 import sys
 from collections.abc import Iterable, Sequence
+from contextlib import ExitStack
 from pathlib import Path
 
 from bdq_qc.ffdq import Context, Provider, Registry, discover, standard_tests
@@ -13,13 +14,17 @@ from .ingest import read_delimited
 from .model import RecordFilter
 from .policy import PlannedTest, TestPlan, TestStatus, build_plan, load_definitions
 from .run import (
+    AmendedCsv,
     Binding,
     RecordResponse,
+    RecordResult,
     RunSummary,
     Unable,
     bind_test,
     execute,
     parse_parameters,
+    split_items,
+    write_changes,
     write_jsonl,
 )
 from .terms import TermResolver
@@ -151,12 +156,48 @@ def _run(args: argparse.Namespace, registry: Registry | None = None) -> int:
     unable = tuple(i for i in items if isinstance(i, Unable))
     summary = RunSummary(dataset.name, bindings=bindings, unable=unable)
 
-    def tee() -> Iterable[RecordResponse]:
-        for response in execute(dataset, items, registry):
-            summary.add(response)
-            yield response
+    _, amendments, cycle = split_items(items)
+    if cycle:
+        print(
+            f"warning: Amendments with a dependency cycle keep their order: {cycle}",
+            file=sys.stderr,
+        )
+    extra = [
+        argument.term
+        for item in amendments
+        if isinstance(item, Binding)
+        for argument in item.info.arguments
+        if argument.role == "ActedUpon" and argument.term not in dataset.terms
+    ]
+    stack = ExitStack()
+    with stack:
+        handle = stack.enter_context(open(args.output, "w", encoding="utf-8", newline="\n"))  # noqa: SIM115
+        changes_out = (
+            stack.enter_context(open(args.changes, "w", encoding="utf-8", newline="\n"))  # noqa: SIM115
+            if args.changes
+            else None
+        )
+        amended = (
+            AmendedCsv(
+                stack.enter_context(open(args.amended_csv, "w", encoding="utf-8", newline="")),  # noqa: SIM115
+                [*dataset.terms, *dict.fromkeys(extra)],
+            )
+            if args.amended_csv
+            else None
+        )
 
-    with open(args.output, "w", encoding="utf-8", newline="\n") as handle:
+        def on_result(result: RecordResult) -> None:
+            summary.add_result(result)
+            if amended:
+                amended.write(result)
+            if changes_out:
+                write_changes(result.changes, changes_out)
+
+        def tee() -> Iterable[RecordResponse]:
+            for response in execute(dataset, items, registry, on_result):
+                summary.add(response)
+                yield response
+
         write_jsonl(tee(), handle)
     text = summary.text()
     if args.summary:
@@ -194,6 +235,8 @@ def main(argv: Sequence[str] | None = None, registry: Registry | None = None) ->
         help="show the Tests and their binding to the data without running",
     )
     run.add_argument("-o", "--output", default="bdq-responses.jsonl", help="JSON Lines responses")
+    run.add_argument("--changes", help="JSON Lines of each Amendment's proposed changes")
+    run.add_argument("--amended-csv", help="CSV of the data after Amendments (canonical terms)")
     run.add_argument("--summary", help="also write the text summary to this file")
     run.add_argument(
         "--param",

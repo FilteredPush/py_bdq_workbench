@@ -88,7 +88,8 @@ def test_cli_use_case_run_reports_unable_to_run(tmp_path, capsys):
     rows = [json.loads(line) for line in out.read_text().splitlines()]
     plan = build_plan(DEFS, DEFS.find_use_case("Alien-Species"), REG)
     expected = plan.with_status(TestStatus.RUNNABLE, TestStatus.UNIMPLEMENTED)
-    assert [r["label"] for r in rows] == [t.label for t in expected]
+    assert {r["label"] for r in rows} == {t.label for t in expected}
+    assert {r["phase"] for r in rows} == {"PRE_AMENDMENT", "AMENDMENT", "POST_AMENDMENT"}
     unable = {r["label"] for r in rows if r["status"] == UNABLE_TO_RUN}
     assert unable == {t.label for t in plan.with_status(TestStatus.UNIMPLEMENTED)}
     assert "could not run" in capsys.readouterr().out

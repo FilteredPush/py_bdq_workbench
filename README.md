@@ -30,6 +30,13 @@ implemented SingleRecord Tests and gives every record an `UNABLE_TO_RUN` Respons
 Tests with no implementation; `--preflight` shows the binding without running;
 `--definitions FILE` supplies other RDF. MultiRecord Measures arrive with W5.
 
+Amendments: when Amendments are selected, Validations and Issues run on the original
+values (`PRE_AMENDMENT`), Amendments run one at a time in dependency order on a
+working copy (`AMENDMENT`), and Validations and Issues run again on the amended
+values (`POST_AMENDMENT`). A second Amendment proposing a different value for a term
+an earlier one changed is reported as a conflict and not applied. `--amended-csv FILE`
+writes the final data and `--changes FILE` the proposed changes.
+
 Options: `--tests` (labels, GUIDs or `all`), `--param TERM=VALUE`,
 `--filter TERM=V1|V2`, `--replay NAME=FILE`, `--live NAME`, `--summary FILE`.
 Output is one JSON line per record and Test, and a text summary on stdout.

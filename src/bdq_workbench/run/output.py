@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import IO
 
 from .execute import RecordResponse
+from .phases import Change
 
 
 def _line(response: RecordResponse) -> str:
@@ -19,6 +20,7 @@ def _line(response: RecordResponse) -> str:
             "guid": response.guid,
             "version": response.version,
             "kind": response.kind,
+            "phase": response.phase,
             "status": response.status,
             "result": response.result,
             "comment": response.comment,
@@ -40,3 +42,26 @@ def read_jsonl(path: Path) -> Iterator[dict[str, object]]:
         for line in handle:
             if line.strip():
                 yield json.loads(line)
+
+
+def write_changes(changes: Iterable["Change"], handle: IO[str]) -> int:
+    """Amendment proposals per record and term, with conflicts marked not applied."""
+    count = 0
+    for change in changes:
+        handle.write(
+            json.dumps(
+                {
+                    "record": change.record,
+                    "label": change.label,
+                    "term": change.term,
+                    "old": change.old,
+                    "new": change.new,
+                    "applied": change.applied,
+                    "earlier": change.earlier,
+                },
+                ensure_ascii=False,
+            )
+            + "\n"
+        )
+        count += 1
+    return count
