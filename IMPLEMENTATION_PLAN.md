@@ -1,9 +1,8 @@
 # py_bdq_workbench implementation plan
 
 Status: active, revised 2026-12-28 after integration review. W0-W5 machinery is
-implemented, as is W5a (provider and execution hardening). Next is W5b (real
-MultiRecord Measure and conformance integration); WB-B remains open until W5b
-passes. W6 follows those integration gates.
+implemented, as are W5a (provider and execution hardening) and W5b (real
+MultiRecord Measure and conformance integration); WB-B is met. W6 is next.
 Repository: https://github.com/FilteredPush/py_bdq_workbench (distribution
 `py-bdq-workbench`, import name `bdq_workbench`).
 
@@ -283,8 +282,8 @@ SingleRecord Test's Responses each takes. The workbench:
 The empty-set question (a Measure selected without its Validation) follows the
 TG2 decision recorded in `py_bdq_qc` Step 18; until then the workbench surfaces
 the situation as a warning and does not invent an answer. W5 proves only the
-assembly machinery with fake Measures. WB-B remains open until Step 18 supplies
-real registrations and W5b verifies them through this path.
+assembly machinery with fake Measures; W5b verified the real Step 18
+registrations through this path and closed WB-B.
 
 ### 3.8 Reporting
 
@@ -414,7 +413,7 @@ for one PR each.
 | W4 | Phases and Amendment application: working copy, ordering, conflicts, PRE and POST, initial versus final values. | **WB-C** (deterministic single-worker run over a domain's fixtures, per `py_bdq_qc` release) |
 | W5 | MultiRecord input assembly machinery (Use Case/Policy selection, QA/QC aggregation of typed Responses through the library's Measure registrations); the plain-text and Markdown human-readable report. | Machinery tested with fake Measures; **WB-B pending** real registrations and W5b |
 | W5a (implemented) | Provider and execution hardening: cached-live standard context for arbitrary datasets, public provider-requirements preflight, clean configuration failures, escaping-exception isolation, workbench-owned targeted development fixtures. | No-flags crash regression passes; cached-live and strict development replay behavior verified without real network |
-| W5b | Real MultiRecord integration after `py_bdq_qc` Step 18; cross-tool conformance comparison for all currently implemented SingleRecord Tests using identical development fixtures; deterministic output checks. | **WB-B met** only with real Measures producing correct nonempty results and matching normalized `bdq-run` responses |
+| W5b (implemented) | Real MultiRecord integration after `py_bdq_qc` Step 18; cross-tool conformance comparison for all currently implemented SingleRecord Tests using identical development fixtures; deterministic output checks. | **WB-B met**: real Measures produce correct nonempty results and normalized Responses match `bdq-run` (190 of 190 on the pinned extract and the reference CSV) |
 | W6 | Remaining reports: RDF, XLSX, HTML with charts; synthetic-data markers; provenance footer. | Reports reproducible byte for byte from a run summary |
 | W7 | DwC-A and Data Package ingest, relational views and join policies; view suggestion. | **WB-D** (real-world relational input with cached-live authorities; ingest unit tests offline) |
 | W8 | Distinct-tuple deduplication, then the thread scheduler with fair dispatch. | Equivalent to per-record runs |
@@ -426,7 +425,7 @@ for one PR each.
 Sequencing against the library: WB-A is met. `py_bdq_qc` Step 18 is the next
 library implementation step, followed by its standard-provider/preflight
 hardening. Workbench W5a uses that public provider API, and W5b uses the real
-Step 18 registrations; only then does WB-B close and W6 begin. Later domain
+Step 18 registrations; WB-B closed with W5b, so W6 begins. Later domain
 releases exercise WB-C with real domain fixtures rather than fake Amendments
 alone. W7 and W9 depend on the library's providers and benchmark (Step 1c,
 geospatial and name steps) but are independent of any one Test. A workbench
@@ -445,7 +444,7 @@ actual content, and release notes; publishing is a separate explicit action.
   provider policy, Step 18/W5a/W5b sequencing, early conformance comparison,
   and marker gates are aligned with `py_bdq_qc`. This documentation update does
   not mark W5a or W5b implemented; stale README status text is corrected with
-  the corresponding implementation work.
+  the corresponding implementation work. (W5a and W5b are now implemented.)
 - **W0 (2026-12-28): done.** Package skeleton, `bdq-workbench --version`, CI
   (Python 3.10 to 3.13 plus wheel build; `py_bdq_qc` is cloned from `master`
   until it is on PyPI), and a test that the workbench imports only the public
@@ -543,3 +542,5 @@ with ephemeral response caches for arbitrary-dataset evaluation).
 - **Q3.** Is a tkinter GUI acceptable on the platforms users have (macOS,
   Windows, Linux), or should a local web interface be considered later?
 - **W5a (2026-12-28): done; WB-B stays open.** `run` binds `standard_context()` (cached live, no network at construction) by default; `--live NAME` restricts it to named providers, an unknown name being a configuration error. `Registry.check_providers` runs on the selected Tests before anything is read or written (also for `--preflight`), so a missing provider ends in one `bdq-workbench: ...` line and exit status 2, never a traceback. `--replay NAME=FILE` is development-only: strict (`replay_context`), no network fallback, and unreadable fixtures are clean errors; the workbench owns `tests/fixtures/gbif_vocabularies.json` (the six GBIF vocabularies the TG2 validation data needs, copied from `py_bdq_qc`). An exception escaping a Test, or a non-Response return, becomes an `ERROR` Response (no result, the exception in the comment) for that record and Test; the run continues, the summary and report list the Tests concerned, and Measures do not see those records. `main(..., provider_options=...)` passes options such as a fake `transport` to `standard_context` for tests. The four W5 tests that registered fakes for Measures the library now implements were rebuilt on a registry holding only the Validation. WB-B stays open until W5b.
+
+- **W5b (2026-12-28): done; WB-B met.** `evaluate_measures` calls `Registry.run_measure` with `SourcedResponse(test_guid, response, record_id=<record number>)` envelopes, so the library validates the source Test and rejects duplicate records; a `ResponseCollectionError` becomes an `ERROR` result for that Measure (a binding defect, not a scientific result). Machinery fix: `--tests all` added all 144 Measures, 116 of them for Tests the library does not implement (vacuous results and 116 warnings); it now adds only Measures whose aggregated Test is implemented (28 with the 25 current Tests). Tests (`tests/test_real_measures.py`) run the real Measures on every row of the pinned extract `tests/fixtures/tg2_validation_extract.csv` (the 190 TG2 validation rows of the implemented Tests, 190 records, mixed Tests) with strict replay of `gbif_vocabularies.json`; each count or QA result equals the value computed from the per-record Responses in the output (all 28 nonempty, 190 inputs, post-amendment). Conformance (`tests/conformance.py`, also a script: `python tests/conformance.py [CSV]`, default the reference CSV in the `bdq` checkout, test skipped if absent) runs `bdq-run` (`-l` per Test, strict replay) and the workbench (one dataset per Test and Parameter setting, `--param`) over the same rows and compares by `dataID` and Label the normalized `(status, result)`: no result is the empty string, AMENDED and FILLED_IN results are canonical JSON with sorted keys, everything else the string; comments (not written by `bdq-run`), order, phase and provenance are not compared. Result: 190 of 190 equal on the extract and on the full reference CSV, and equal to the CSV's expected values. Two runs produce byte-identical Responses and Measures. No library defects were found; observed library behavior (not changed here): a Measure over an empty set returns COMPLETE or 0 (the pending TG2 decision), and the lenient QA rule treats `INTERNAL_PREREQUISITES_NOT_MET` as acceptable. Scope of WB-B: the 25 implemented Tests and their 28 Measures; Measures of unimplemented Tests report `UNABLE_TO_RUN` only when their Validation is selected and unable, and otherwise follow the library's empty-set result with a warning.
