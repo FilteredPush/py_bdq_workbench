@@ -26,7 +26,15 @@ from .output import read_jsonl, write_changes, write_jsonl
 from .phases import Change
 from .pipeline import ChunkOutput, ChunkPipeline, PipelineOptions, stream
 from .progress import Progress
-from .resilience import CPU, LANES, NETWORK, RetryPolicy, RunStats, observe_context
+from .resilience import (
+    CPU,
+    LANES,
+    NETWORK,
+    ObservingContext,
+    RetryPolicy,
+    RunStats,
+    observe_context,
+)
 from .schedule import Scheduling
 from .summary import Attention, RunSummary, summarize
 
@@ -41,6 +49,7 @@ __all__ = [
     "Scheduling",
     "build_context",
     "observe_context",
+    "ObservingContext",
     "ChunkOutput",
     "ChunkPipeline",
     "MeasureAccumulator",

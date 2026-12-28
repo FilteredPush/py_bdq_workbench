@@ -93,7 +93,10 @@ def test_missing_provider_is_a_one_line_preflight_error(tmp_path, capsys):
     )
     err = capsys.readouterr().err.strip().splitlines()[-1]
     assert code == 2
-    assert err == f"bdq-workbench: missing provider(s) for the selected Tests: {GBIF}"
+    assert err == (
+        f"bdq-workbench: missing provider(s) for the selected Tests: {GBIF} "
+        "(the --replay/--live context lacks it)"
+    )
     assert not out.exists() or out.read_text() == ""
 
 
@@ -165,3 +168,69 @@ def test_cli_reports_errors_and_continues(tmp_path, capsys, monkeypatch):
     assert code == 0
     assert [r["status"] for r in rows(out)] == ["ERROR", "RUN_HAS_RESULT"]
     assert "raised an error" in capsys.readouterr().out
+
+
+def test_bare_run_needs_no_provider_configuration(tmp_path, capsys):
+    from bdq_qc.providers import default_providers_override
+
+    transport = FakeTransport()
+    csv = "establishmentMeans\nnative\nmystery\nnative\n"
+    with default_providers_override(transport=transport, retries=0):
+        code, out = run(tmp_path, csv, "--tests", VOCAB)
+    assert code == 0
+    assert [r["result"] for r in rows(out)] == ["COMPLIANT", "NOT_COMPLIANT", "COMPLIANT"]
+    assert len(transport.calls) == 1
+    assert "unconfigured" not in capsys.readouterr().err
+
+
+def test_bare_run_reports_service_failures_to_the_scheduler(tmp_path):
+    from bdq_qc.providers import default_providers_override
+
+    from bdq_workbench.run import ObservingContext
+    from bdq_workbench.run.resilience import ServiceWatch
+
+    def down(request, timeout):
+        raise OSError("down")
+
+    with default_providers_override(transport=down, retries=0):
+        registry = discover().bind(ObservingContext())
+        ServiceWatch.reset()
+        response = registry.run_test(VOCAB, {"dwc:establishmentMeans": "native"}, {})
+    assert response.status != "RUN_HAS_RESULT" and ServiceWatch.failed()
+
+
+def test_preflight_flags_only_an_authority_the_library_lacks(tmp_path, monkeypatch, capsys):
+    from bdq_qc.providers import standard
+
+    code, _ = run(tmp_path, "establishmentMeans\nnative\n", "--tests", VOCAB, "--preflight")
+    assert code == 0  # the library has a client: nothing to flag
+    monkeypatch.setattr(standard, "_builders", {})
+    code, _ = run(tmp_path, "establishmentMeans\nnative\n", "--tests", VOCAB, "--preflight")
+    err = capsys.readouterr().err
+    assert code == 2 and GBIF in err and "py_bdq_qc has no client" in err
+
+
+def test_routed_executor_keeps_network_units_in_this_process():
+    from concurrent.futures import Future
+
+    from bdq_workbench.run.dispatch import RoutedExecutor, Unit
+
+    class Spy:
+        def __init__(self):
+            self.seen = []
+
+        def submit(self, units):
+            self.seen.append(units)
+            future: Future = Future()
+            future.set_result([])
+            return future
+
+        def close(self):
+            pass
+
+    network, cpu = Spy(), Spy()
+    routed = RoutedExecutor(network, cpu)
+    routed.submit([Unit(("a",), "a", (), {}, "network")])
+    routed.submit([Unit(("b",), "b", (), {}, "cpu")])
+    assert [u[0].guid for u in network.seen] == ["a"]
+    assert [u[0].guid for u in cpu.seen] == ["b"]

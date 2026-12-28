@@ -36,6 +36,7 @@ from .dispatch import (
     Outcome,
     ProcessExecutor,
     RegistryFactory,
+    RoutedExecutor,
     ThreadExecutor,
     Unit,
     call_unit,
@@ -107,7 +108,10 @@ class Runner:
         batch = {}
         if self.processes > 1:
             factory = self.scheduling.factory or RegistryFactory()
-            executor = ProcessExecutor(self.processes, factory, self.scheduling.start_method)
+            executor = RoutedExecutor(
+                ThreadExecutor(self.registry, size),
+                ProcessExecutor(self.processes, factory, self.scheduling.start_method),
+            )
             batch = {CPU: PROCESS_BATCH}
         elif self.workers > 1:
             executor = ThreadExecutor(self.registry, self.workers)

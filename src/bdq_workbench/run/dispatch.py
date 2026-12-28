@@ -39,7 +39,16 @@ from bdq_qc.ffdq import (
 )
 from bdq_qc.providers import replay_context, standard_context
 
-from .resilience import CPU, NETWORK, Lane, RetryPolicy, RunStats, ServiceWatch, observe_context
+from .resilience import (
+    CPU,
+    NETWORK,
+    Lane,
+    ObservingContext,
+    RetryPolicy,
+    RunStats,
+    ServiceWatch,
+    observe_context,
+)
 
 Values = Mapping[str, str | None]
 Key = tuple[Any, ...]
@@ -68,11 +77,17 @@ class Unit:
 def build_context(
     replay: Sequence[str], live: Sequence[str], options: Mapping[str, Any] | None = None
 ) -> Context:
-    """The provider context: strict replay when ``replay`` is given, else cached live.
+    """The provider context of a run.
 
-    Construction does no network I/O. Replay is for development only; it answers
-    from recorded files and never falls back to the network.
+    With no ``replay``, ``live`` or ``options`` (a normal run) nothing is chosen here: the
+    result is the unbound context, so each Test resolves its own source authority and the
+    library's process-local cached live provider, lazily, observed for service failures.
+    ``replay`` (strict, from recorded files, never the network), ``live`` and ``options``
+    (such as a fake ``transport``) are development overrides that build a strict bound
+    context. Construction does no network I/O.
     """
+    if not replay and not live and not options:
+        return ObservingContext()
     if replay:
         fixtures: dict[str, str] = {}
         for item in replay:
@@ -180,6 +195,25 @@ class ProcessExecutor:
 
     def close(self) -> None:
         self.pool.shutdown(wait=True, cancel_futures=True)
+
+
+class RoutedExecutor:
+    """Network-lane batches run on threads in this process, the rest on worker processes.
+
+    A provider (its cache and its request spacing, such as ChecklistBank's one request a
+    second) is process-local. Keeping the Tests that consult one in the main process gives
+    the run a single cache and a single throttle, not N of each.
+    """
+
+    def __init__(self, network: Executor, cpu: Executor) -> None:
+        self.network, self.cpu = network, cpu
+
+    def submit(self, units: list[Unit]) -> "Future[list[Result]]":
+        return (self.network if units[0].lane == NETWORK else self.cpu).submit(units)
+
+    def close(self) -> None:
+        self.network.close()
+        self.cpu.close()
 
 
 def abandoned_response(lane: str) -> DQResponse[Any]:

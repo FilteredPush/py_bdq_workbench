@@ -4,8 +4,8 @@
 
 Workbench-owned, byte-identical copies of the recorded provider answers that
 `py_bdq_qc` (https://github.com/FilteredPush/py_bdq_qc) replays in its own tests, copied
-from `tests/fixtures/` at library commit `28cd576df2c356480a2426b31e02fc224a69588063075c4af8455318ea62903f`
-(master, after Step 13b, 2026-12-28; the five files are unchanged since Step 13a, 66d5e37; `getty_tgn.json` was added at library commit
+from `tests/fixtures/` at library commit `caf00e041e7afea9f92f8e21ea6e55fce01ac91bc58ba06b50619c217ef70c34`
+(master, after PR #44, 2026-12-28; `name_worms.json` is from Step 16a, de1016c, the others unchanged since Step 13a, 66d5e37; `getty_tgn.json` was added at library commit
 `4910d9f22234478757a7f219a50cb434e4ad1d69090ed1aac1f660d2181919e7`, Step 15, recorded from the Getty TGN
 web service `TGNGetTermMatch`, 2026-12-28). The library records them with
 `tools/record_name_authorities.py` (development only, needs the network); the Catalogue of Life
@@ -23,7 +23,7 @@ SHA-256 values below, and rerun `python tests/conformance.py tests/fixtures/tg2_
 | gbif_vocabularies.json | gbif-vocabularies | 0b1f25f91b8bfc98abf6663631c2853078db40863961517d7e9dc9deca1e9bfa |
 | gbif_rank_vocabulary.json | gbif-rank-vocabulary | bba55c94a050bc332335529423c6e1cb647a34f77739302b59462afc582d35a8 |
 | name_catalogue_of_life.json | catalogue-of-life | 1f76780bcddac5798c37a0ff1817a3039f4f7717a96dd536863d5b97b76ac9bd |
-| name_worms.json | worms | 92e9100fddec374203f8d6c0376fb09babbc97642392b74c2e2e4b148993ffb9 |
+| name_worms.json | worms | 8351320be4942d2640372e1addf85b2b7847ca1ab1e2688e6d45e396e4c026bb |
 | name_irmng.json | irmng | 0b6ce343cf216c3d91af73475c86194cd170c08911e346d8e95e91e12d3a955f |
 | getty_tgn.json | getty-tgn | 5225e86b7d7140e2880549783bde142de9f1d836c5f7d0c7c74f16bf5e50ca7b |
 

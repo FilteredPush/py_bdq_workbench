@@ -50,8 +50,10 @@ def build_provenance(
             f"recorded responses for {names} (development only, not provenance of the data)"
         )
     else:
-        items["Providers"] = "cached live providers" + (
-            f" restricted to {', '.join(sorted(live))}" if live else ""
+        items["Providers"] = (
+            f"cached live providers, bound only for {', '.join(sorted(live))} (development)"
+            if live
+            else "each Test's own source authority, through the library's cached live providers"
         )
     if measure_phase:
         items["Measure phase"] = measure_phase

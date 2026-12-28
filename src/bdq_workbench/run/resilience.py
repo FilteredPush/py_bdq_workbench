@@ -67,7 +67,9 @@ class ObservedProvider:
 
 
 def observe_context(context: Context) -> Context:
-    """The context with every provider observed (idempotent)."""
+    """The context with every provider observed (idempotent); an unbound one already is."""
+    if not context.bound:
+        return context if isinstance(context, ObservingContext) else ObservingContext()
     return Context(
         {
             n: p if isinstance(p, ObservedProvider) else ObservedProvider(p)
@@ -75,6 +77,21 @@ def observe_context(context: Context) -> Context:
         },
         context.bound,
     )
+
+
+class ObservingContext(Context):
+    """The unbound context, its library-resolved live providers observed.
+
+    Tests choose their own source authority and resolve ``default_provider`` lazily in the
+    process that runs them (never pickled, no network until a request is made); this only
+    lets ``ServiceWatch`` see a service failure.
+    """
+
+    def __init__(self) -> None:
+        super().__init__({}, bound=False)
+
+    def provider(self, name: str) -> Any:
+        return ObservedProvider(super().provider(name))
 
 
 @dataclass(frozen=True)
