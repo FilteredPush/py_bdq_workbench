@@ -119,6 +119,26 @@ past 500,000 entries. `python scripts/scale_benchmark.py`
 generates a large synthetic file and reports throughput, speedup, peak memory and output
 hashes for per-record, dedup, threads and processes (not run by CI).
 
+### Application facade, parameter files and single-Test runs
+
+`bdq_workbench.app` is the library behind the command line and the planned GUI (W11); it
+imports no GUI toolkit. `Workbench.prepare` opens, filters and binds (the preflight:
+`rows()`, `text()`), `Workbench.run` runs and writes the outputs, and `run_isolated` runs
+one Test alone and keeps its Responses. Each takes a `ProgressListener` (phases, records
+done, notes, warnings) and a `CancellationToken`; a cancelled run returns with
+`cancelled` set, leaves partial outputs and writes no reports (cancellation is checked
+between chunks of records). `FilterBuilder`, `ViewBuilder`, `distinct_values` and
+`schema_outline` are the builders' logic.
+
+```
+bdq-workbench parameters --tests VALIDATION_SEX_STANDARD --param bdqval:sourceAuthority=X -o p.yaml
+bdq-workbench run occurrences.csv --tests all --parameters p.yaml --skip-unbound --exclude LABEL
+bdq-workbench run-test occurrences.csv VALIDATION_SEX_STANDARD --limit 100 --show 5
+```
+
+A parameter file is YAML (`bdq_parameters: 1`, `parameters: {term: value}`); `--param`
+overrides it. `--exclude` and `--skip-unbound` leave Tests out after preflight.
+
 ## Development
 
 ```
