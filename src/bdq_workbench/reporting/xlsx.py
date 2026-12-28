@@ -125,6 +125,8 @@ def write_xlsx(
 
     tests = []
     for b in summary.bindings:
+        if b.label in summary.counting:
+            continue
         before: Mapping[str, int] = summary.by_test.get(b.label, {})
         after: Mapping[str, int] = summary.post.get(b.label, {})
         tests.append(
@@ -168,15 +170,22 @@ def write_xlsx(
             if accept(dict(row)):
                 yield _response_row(dict(row))
 
-    kinds = (
+    kinds: list[tuple[str, Callable[[dict[str, Any]], bool]]] = [
         ("Validations", lambda r: r["kind"] == "Validation" and r["status"] not in _UNRESOLVED),
         ("Issues", lambda r: r["kind"] == "Issue" and r["status"] not in _UNRESOLVED),
         (
             "Amendment Responses",
             lambda r: r["kind"] == "Amendment" and r["status"] not in _UNRESOLVED,
         ),
-        ("Unresolved", lambda r: r["status"] in _UNRESOLVED),
-    )
+    ]
+    if summary.counting:  # a sheet only for runs that have per-record counting Measures
+        kinds.append(
+            (
+                "Record Measures",
+                lambda r: r["kind"] == "Measure" and r["status"] not in _UNRESOLVED,
+            )
+        )
+    kinds.append(("Unresolved", lambda r: r["status"] in _UNRESOLVED))
     for name, accept in kinds:
         sheet(name, _RESPONSE_HEAD, stream(accept))
     if dataset is not None:

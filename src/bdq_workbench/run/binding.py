@@ -60,6 +60,8 @@ def bind_test(
     available = set(dataset_terms)
     given = dict(parameters or {})
     inputs = [a for a in info.arguments if a.role != "Parameter"]
+    if info.kind == "Measure" and info.resource_type == "SingleRecord":
+        inputs = []  # a counting Measure reads the record's Responses, not data terms
     missing = tuple(a.term for a in inputs if a.term not in available)
     if not missing:
         status = BindingStatus.BOUND
