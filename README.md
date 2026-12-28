@@ -10,7 +10,7 @@ runs them in the BDQ phases, aggregates the Responses into MultiRecord Measures,
 and reports the results. It is the Python counterpart of the Java
 [bdq_workbench](https://github.com/FilteredPush/bdq_workbench).
 
-Status: early development (W0 to W7 implemented). See [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md)
+Status: early development (W0 to W8 implemented). See [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md)
 for the design, the steps (W0 onward) and the markers (WB-A to WB-E) that the
 `py_bdq_qc` plan depends on.
 
@@ -74,8 +74,22 @@ resources and inline data of a Data Package are skipped with a note; `expand` do
 roll results back up to the grain record.
 
 Options: `--tests` (labels, GUIDs or `all`), `--param TERM=VALUE`,
-`--filter TERM=V1|V2`, `--live NAME`, `--replay NAME=FILE`, `--summary FILE`.
+`--filter TERM=V1|V2`, `--live NAME`, `--replay NAME=FILE`, `--summary FILE`,
+`--workers N` and `--no-dedup`.
 Output is one JSON line per record and Test, and a text summary on stdout.
+
+### Speed
+
+Each Test runs once per distinct tuple of the values it declares (Acted Upon,
+Consulted, Parameters; exact string equality) and its Response is given to every
+record with that tuple; this holds for Amendments (the POST phase asks again with the
+amended values) and counting Measures (which count each record's own Responses and
+are never deduplicated). `--workers N` runs Tests on N threads, the distinct tuples of
+the Tests dispatched round-robin. The output (Responses, changes, amended CSV, Measures,
+reports) is byte-identical for every `--workers` and with or without `--no-dedup`, which
+runs each Test on every record. Threads share one interpreter lock, so they pay off for
+Tests that wait on a service, not for pure-Python ones. `python scripts/benchmark.py`
+prints the speedups (it is not run by CI).
 
 ## Development
 

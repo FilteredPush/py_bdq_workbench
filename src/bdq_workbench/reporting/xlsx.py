@@ -19,6 +19,7 @@ from typing import Any
 
 from ..model import Dataset, Record
 from ..report import ReportInfo, build_document
+from ..run.binding import is_counting_measure
 from ..run.output import read_jsonl
 from ..run.summary import RunSummary
 
@@ -125,7 +126,7 @@ def write_xlsx(
 
     tests = []
     for b in summary.bindings:
-        if b.label in summary.counting:
+        if is_counting_measure(b.info):
             continue
         before: Mapping[str, int] = summary.by_test.get(b.label, {})
         after: Mapping[str, int] = summary.post.get(b.label, {})
@@ -178,7 +179,7 @@ def write_xlsx(
             lambda r: r["kind"] == "Amendment" and r["status"] not in _UNRESOLVED,
         ),
     ]
-    if summary.counting:  # a sheet only for runs that have per-record counting Measures
+    if any(b.info.kind == "Measure" for b in summary.bindings):  # SingleRecord Measures only
         kinds.append(
             (
                 "Record Measures",

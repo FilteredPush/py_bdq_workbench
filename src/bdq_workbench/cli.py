@@ -301,6 +301,9 @@ def _run(
             file=sys.stderr,
         )
         return 2
+    if args.workers < 1:
+        print("bdq-workbench: --workers must be at least 1", file=sys.stderr)
+        return 2
     registry = registry.bind(context)
     resolver = TermResolver()
     started = args.report_date or datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%SZ")
@@ -394,7 +397,9 @@ def _run(
                 write_changes(result.changes, changes_out)
 
         def tee() -> Iterable[RecordResponse]:
-            for response in execute(dataset, items, registry, on_result):
+            for response in execute(
+                dataset, items, registry, on_result, workers=args.workers, dedup=not args.no_dedup
+            ):
                 summary.add(response)
                 if (
                     response.typed is not None
@@ -553,6 +558,19 @@ def main(
         "reproducible byte for byte",
     )
     run.add_argument("--summary", help="also write the text summary to this file")
+    run.add_argument(
+        "--workers",
+        type=int,
+        default=1,
+        metavar="N",
+        help="threads running Tests (default 1); the output does not depend on it",
+    )
+    run.add_argument(
+        "--no-dedup",
+        action="store_true",
+        help="run each Test on every record instead of once per distinct tuple of its inputs "
+        "(for debugging and comparison; the output is the same)",
+    )
     run.add_argument(
         "--param",
         action="append",

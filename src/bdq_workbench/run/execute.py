@@ -10,7 +10,7 @@ from typing import Any
 
 from bdq_qc.ffdq import DQResponse, Registry, ResponseCollectionError, SourcedResponse
 
-from ..model import Dataset, SourceRef
+from ..model import Dataset, Record, SourceRef
 from .binding import Binding, Unable, is_counting_measure
 from .phases import (
     AMENDED_STATUSES,
@@ -21,6 +21,7 @@ from .phases import (
     apply_proposal,
     order_amendments,
 )
+from .schedule import DEFAULT_CHUNK, Call, Failure, Runner, invoke_test
 
 UNABLE_TO_RUN = "UNABLE_TO_RUN"
 ERROR = "ERROR"  # a Test raised or returned a non-Response; the run goes on
@@ -163,13 +164,20 @@ def process_record(
     amendments: Sequence[Binding | Unable],
     registry: Registry,
     counting: Sequence[Binding] = (),
+    call: Call | None = None,
 ) -> RecordResult:
     """One record through the phases. With no Amendments there is a single phase.
 
     Counting Measures run after the Tests of their phase, on that record's Responses
     only: Validations before and after amendment, Amendments in the amendment phase.
     A Test that was not run (not selected) is absent from the counted set.
+    ``call`` runs one Test on the given values (default: directly on the registry); a
+    caller can supply a memoizing one, which must return what the direct call would.
     """
+    if call is None:
+
+        def call(item: Binding, data: Mapping[str, str | None], number: int) -> Any:
+            return invoke_test(registry, item, data)
 
     def run(
         items: Sequence[Binding | Unable], data: Mapping[str, str | None], phase: str
@@ -178,13 +186,9 @@ def process_record(
             if isinstance(item, Unable):
                 yield _unable(item, number, source, phase)
             else:
-                try:
-                    response = registry.run_test(item.info.guid, data, item.parameters)
-                    if not isinstance(response, DQResponse):
-                        raise TypeError(f"returned {type(response).__name__}, not a DQResponse")
-                except Exception as error:  # a Test must not abort the run
-                    why = f"{type(error).__name__}: {error}"
-                    yield _error(item, number, source, phase, why)
+                response = call(item, data, number)
+                if isinstance(response, Failure):
+                    yield _error(item, number, source, phase, response.why)
                 else:
                     yield to_record_response(item, number, source, response, phase)
 
@@ -240,14 +244,50 @@ def execute(
     items: Sequence[Binding | Unable],
     registry: Registry,
     on_result: Callable[[RecordResult], None] | None = None,
+    *,
+    workers: int = 1,
+    dedup: bool = True,
+    chunk: int = DEFAULT_CHUNK,
 ) -> Iterator[RecordResponse]:
-    """Run the items on each record, record by record; yield the Responses in order."""
+    """Run the items on each record; yield the Responses in record and Test order.
+
+    The Responses equal those of running every Test on every record directly, for any
+    ``workers`` and ``dedup`` (see ``schedule.py``).
+    """
     checks, amendments, _ = split_items(items)
     counting = counting_items(items)
+    runner = None
+    if dedup or workers > 1:
+        runner = Runner(registry, dedup, workers)
+    try:
+        for batch in _batches(dataset, chunk if workers > 1 else 1):
+            if runner is not None:
+                runner.prepare(batch, checks, amendments)
+            for record in batch:
+                result = process_record(
+                    record.number,
+                    record.source,
+                    record.values,
+                    checks,
+                    amendments,
+                    registry,
+                    counting,
+                    runner.call if runner is not None else None,
+                )
+                if on_result:
+                    on_result(result)
+                yield from result.responses
+    finally:
+        if runner is not None:
+            runner.close()
+
+
+def _batches(dataset: Dataset, size: int) -> Iterator[list[Record]]:
+    batch: list[Record] = []
     for record in dataset.records():
-        result = process_record(
-            record.number, record.source, record.values, checks, amendments, registry, counting
-        )
-        if on_result:
-            on_result(result)
-        yield from result.responses
+        batch.append(record)
+        if len(batch) >= size:
+            yield batch
+            batch = []
+    if batch:
+        yield batch

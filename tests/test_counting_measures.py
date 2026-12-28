@@ -121,7 +121,7 @@ def test_report_lists_counting_measures_apart(tmp_path):
     assert "## Per-record counting Measures" in text
     assert "| MEASURE_AMENDMENTS_PROPOSED | AMENDMENT |" in text
     results = text.split("## Results by Test")[1].split("\n## ")[0]
-    assert "MEASURE_" not in results
+    assert not [m for m in COUNTING if m in results]
 
 
 def test_xlsx_has_a_sheet_for_counting_measures(tmp_path):
@@ -144,3 +144,28 @@ def test_only_response_counting_measures_are_counting():
     counting = {label for label in registry.labels() if is_counting_measure(registry.info(label))}
     assert "MEASURE_VALIDATIONTESTS_COMPLIANT" in counting
     assert "MEASURE_EVENTDATE_DURATIONINSECONDS" not in counting  # reads dwc:eventDate
+
+
+def test_non_counting_measure_is_presented_like_a_test(tmp_path):
+    label = "MEASURE_EVENTDATE_DURATIONINSECONDS"
+    report, rdf = tmp_path / "r.md", tmp_path / "r.ttl"
+    summary = tmp_path / "s.txt"
+    run(
+        tmp_path,
+        f"{label},MEASURE_VALIDATIONTESTS_COMPLIANT,VALIDATION_OCCURRENCEID_NOTEMPTY",
+        "--report",
+        str(report),
+        "--rdf",
+        str(rdf),
+        "--summary",
+        str(summary),
+        "--report-date",
+        "2026-12-28",
+    )
+    text = summary.read_text(encoding="utf-8")
+    top, _, counting = text.partition("Per-record counting Measures")
+    assert f"{label} [" in top and "RUN_HAS_RESULT" in top.split(label)[1].splitlines()[0]
+    assert label not in counting and "MEASURE_VALIDATIONTESTS_COMPLIANT [" in counting
+    results = report.read_text(encoding="utf-8").split("## Results by Test")[1].split("\n## ")[0]
+    assert label in results and "MEASURE_VALIDATIONTESTS_COMPLIANT" not in results
+    assert f"{label} |" not in report.read_text(encoding="utf-8").split("Records by count")[1]
