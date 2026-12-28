@@ -4,7 +4,7 @@ Output order depends only on record order and Test order.
 """
 
 from collections.abc import Callable, Iterator, Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from enum import Enum
 from typing import Any
 
@@ -39,6 +39,7 @@ class RecordResponse:
     result: Any
     comment: str
     phase: str = PRE_AMENDMENT
+    typed: Any = field(default=None, compare=False, repr=False)  # the DQResponse, for Measures
 
 
 def _plain(value: Any) -> Any:
@@ -67,6 +68,7 @@ def to_record_response(
         _plain(response.result),
         response.comment,
         phase,
+        response,
     )
 
 

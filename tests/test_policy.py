@@ -105,7 +105,7 @@ def test_cli_preflight_does_not_write(tmp_path, capsys):
     assert not out.exists()
     text = capsys.readouterr().out
     assert "VALIDATION_BASISOFRECORD_NOTEMPTY: BOUND" in text
-    assert "64 MultiRecord Measures" in text
+    assert "MULTIRECORD_MEASURE_QA_YEAR_NOTEMPTY: VALIDATION_UNABLE" in text
 
 
 def test_cli_unknown_use_case(tmp_path, capsys):

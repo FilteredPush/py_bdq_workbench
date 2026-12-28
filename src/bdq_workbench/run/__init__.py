@@ -3,11 +3,25 @@
 from .amended import AmendedCsv
 from .binding import Binding, BindingStatus, Unable, bind_test, parse_parameters
 from .execute import UNABLE_TO_RUN, RecordResponse, RecordResult, execute, split_items
+from .measures import (
+    MeasureResult,
+    MeasureSpec,
+    MeasureState,
+    evaluate_measures,
+    needed_guids,
+    plan_measures,
+)
 from .output import read_jsonl, write_changes, write_jsonl
 from .phases import Change
 from .summary import RunSummary, summarize
 
 __all__ = [
+    "MeasureResult",
+    "MeasureSpec",
+    "MeasureState",
+    "evaluate_measures",
+    "needed_guids",
+    "plan_measures",
     "AmendedCsv",
     "Change",
     "RecordResult",
