@@ -80,7 +80,7 @@ Apache License 2.0; see [LICENSE](LICENSE).
 
 ### Measures and reports
 
-`--tests` also accepts MultiRecord Measure labels or GUIDs (and `all` includes the Measures of the implemented Tests). Measures aggregate the Responses of their Validation (post-amendment when Amendments run; `--measure-phase PRE_AMENDMENT|POST_AMENDMENT` overrides). `--measures FILE` writes their results as JSON Lines; `--report FILE` writes a human-readable report: Markdown, plain text for `.txt`, or a self-contained HTML report with inline SVG charts for `.html` (no scripts and no network access).
+`--tests` also accepts MultiRecord Measure labels or GUIDs (and `all` includes the Measures of the implemented Tests). Measures aggregate the Responses of their Validation (post-amendment when Amendments run; `--measure-phase PRE_AMENDMENT|POST_AMENDMENT` overrides). The four SingleRecord counting Measures (`MEASURE_AMENDMENTS_PROPOSED`, `MEASURE_VALIDATIONTESTS_COMPLIANT`, `_NOTCOMPLIANT`, `_PREREQUISITESNOTMET`) are different: they count the Responses of the Tests run on the same record, so each record gets their results (kind `Measure`, in the Responses output, not in `--measures`) after the Tests of each phase, and only Tests that ran are counted. `--measures FILE` writes the MultiRecord results as JSON Lines; `--report FILE` writes a human-readable report: Markdown, plain text for `.txt`, or a self-contained HTML report with inline SVG charts for `.html` (no scripts and no network access).
 
 Other reports, all built from the same run summary:
 

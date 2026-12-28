@@ -2,7 +2,8 @@
 
 Status: active, revised 2026-12-28 after integration review. W0-W5 machinery is
 implemented, as are W5a (provider and execution hardening) and W5b (real
-MultiRecord Measure and conformance integration); WB-B is met. W6 (remaining reports) is implemented.
+MultiRecord Measure and conformance integration); WB-B is met. W6 (remaining reports) is implemented. W6a (per-record counting Measures) fixes the
+Step 4 integration defect (issue #13).
 Repository: https://github.com/FilteredPush/py_bdq_workbench (distribution
 `py-bdq-workbench`, import name `bdq_workbench`).
 
@@ -285,6 +286,22 @@ the situation as a warning and does not invent an answer. W5 proves only the
 assembly machinery with fake Measures; W5b verified the real Step 18
 registrations through this path and closed WB-B.
 
+#### Per-record counting Measures (W6a)
+
+Four SingleRecord Measures (`MEASURE_AMENDMENTS_PROPOSED`, `MEASURE_VALIDATIONTESTS_COMPLIANT`,
+`_NOTCOMPLIANT`, `_PREREQUISITESNOTMET`) count the Responses of the Tests run on the
+same record. They are not Tests of the dataset and not MultiRecord Measures: the
+executor runs them after the Tests of each phase and passes them that record's
+`SourcedResponse` list (Test GUID, typed Response, record number). Validations are counted
+before and after amendment (the Validation Responses of that phase),
+Amendments in the `AMENDMENT` phase; with no Amendments the Amendment Measure gets an
+empty set and counts 0 in `PRE_AMENDMENT`. Issue Responses are not counted. Only Tests
+that ran are in the list (not selected, `UNABLE_TO_RUN` and `ERROR` Responses are absent),
+so the counts describe what ran. Their per-record results are in the Responses output
+with `kind` `Measure`, and reported apart from MultiRecord Measures: a "Per-record counting
+Measures" report section (distribution of counts per phase), a `Record Measures` XLSX
+sheet, and the RDF outcome counts per phase; they are excluded from "Results by Test".
+
 ### 3.8 Reporting
 
 All reports are generated from one normalized run summary, so they cannot
@@ -546,3 +563,5 @@ with ephemeral response caches for arbitrary-dataset evaluation).
 - **W5b (2026-12-28): done; WB-B met.** `evaluate_measures` calls `Registry.run_measure` with `SourcedResponse(test_guid, response, record_id=<record number>)` envelopes, so the library validates the source Test and rejects duplicate records; a `ResponseCollectionError` becomes an `ERROR` result for that Measure (a binding defect, not a scientific result). Machinery fix: `--tests all` added all 144 Measures, 116 of them for Tests the library does not implement (vacuous results and 116 warnings); it now adds only Measures whose aggregated Test is implemented (28 with the 25 current Tests). Tests (`tests/test_real_measures.py`) run the real Measures on every row of the pinned extract `tests/fixtures/tg2_validation_extract.csv` (the 190 TG2 validation rows of the implemented Tests, 190 records, mixed Tests) with strict replay of `gbif_vocabularies.json`; each count or QA result equals the value computed from the per-record Responses in the output (all 28 nonempty, 190 inputs, post-amendment). Conformance (`tests/conformance.py`, also a script: `python tests/conformance.py [CSV]`, default the reference CSV in the `bdq` checkout, test skipped if absent) runs `bdq-run` (`-l` per Test, strict replay) and the workbench (one dataset per Test and Parameter setting, `--param`) over the same rows and compares by `dataID` and Label the normalized `(status, result)`: no result is the empty string, AMENDED and FILLED_IN results are canonical JSON with sorted keys, everything else the string; comments (not written by `bdq-run`), order, phase and provenance are not compared. Result: 190 of 190 equal on the extract and on the full reference CSV, and equal to the CSV's expected values. Two runs produce byte-identical Responses and Measures. No library defects were found; observed library behavior (not changed here): a Measure over an empty set returns COMPLETE or 0 (the pending TG2 decision), and the lenient QA rule treats `INTERNAL_PREREQUISITES_NOT_MET` as acceptable. Scope of WB-B: the 25 implemented Tests and their 28 Measures; Measures of unimplemented Tests report `UNABLE_TO_RUN` only when their Validation is selected and unable, and otherwise follow the library's empty-set result with a warning.
 
 - **W6 (2026-12-28): implemented.** `reporting/` renders the one run summary as HTML (inline CSS and SVG charts: outcomes per Test before and after amendment, changes per Amendment, count Measures; no scripts, no network), RDF (Turtle or JSON-LD; PROV activity, Use Case, `bdqtest` Tests with `bdqffdq` classes and version IRIs, outcome counts per phase, Measure results; no blank nodes, sorted output, deterministic UUIDv5 node IRIs) and XLSX (optional `xlsx` extra; write-only streaming, row cap 100,000, text cells never formulas). Synthetic-data markers follow the Java detector (`model/markers.py`) and head every report and the text summary. The provenance footer adds the input name and SHA-256 and the provider configuration to the versions and date. `--report-date` makes all formats byte-identical across runs and hash seeds (tested, and checked on the full TG2 validation CSV with strict replay). Plan corrections and deviations: `rdflib` stays a core dependency (the packaged baseline is RDF), so only `openpyxl` is an extra; the XLSX has sheets per Response kind and an `Unresolved` sheet in place of the companion file for unresolved and multi-record responses, and `Initial Values`/`Final Values` come from the data files rather than relational views (W3 views are not implemented); the RDF holds per-phase outcome counts, not one node per Response (the JSON Lines are the response stream); the `matplotlib` `plots` extra and the Java input-view diagram are not needed for the SVG charts and are left to a later step if wanted; the Markdown and text reports now put provenance at the end, list amendments by Test and a capped (100) list of records needing attention; empty Information Elements and pre/post difference tables are not yet reported. CI installs the `xlsx` extra through `dev`, and a `core` job runs without extras, so XLSX tests skip there.
+
+- **W6a (2026-12-28): per-record counting Measures (issue #13).** `py_bdq_qc` Step 4 registered the four SingleRecord counting Measures, so `--tests all` ran them like record Tests with no input and every count was 0 (seven conformance differences from `bdq-run`, e.g. dataID 1320: 0 against 2). `run/execute.py` now separates them (`is_counting`, `counting_items`; `split_items` leaves them out of the checks), runs them per record after each phase's Tests with that record's typed Responses (see §3.7), and `bind_test` treats their Response input as always bound. Summary, Markdown/text/HTML report, XLSX and RDF keep them apart from MultiRecord Measures. Conformance: the data's simulated Response lists are fed to the library Measure with `parse_response_list` (the workbench cannot reproduce a simulated list; the rows are documented as excluded from the workbench run in `tests/conformance.py`), and the reference CSV matches again. `tests/test_counting_measures.py` runs all Tests on the 190-row extract and checks every record's counts for each phase against the Responses written by the same run, a selection of one Test (only it counted), the Measure alone (0), and the report and XLSX placement.
