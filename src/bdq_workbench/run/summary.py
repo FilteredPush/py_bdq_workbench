@@ -5,7 +5,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 
 from ..model import Record, SyntheticMarkers, describe_record
-from .binding import Binding, Unable
+from .binding import Binding, Unable, is_counting_measure
 from .execute import RecordResponse, RecordResult
 from .measures import MeasureResult
 
@@ -48,6 +48,9 @@ class RunSummary:
     markers: SyntheticMarkers | None = None
     amended_by: dict[str, Counter[str]] = field(default_factory=dict)  # Test -> term -> changes
 
+    def __post_init__(self) -> None:
+        self._counting_labels = {b.label for b in self.bindings if is_counting_measure(b.info)}
+
     def text(self) -> str:
         lines = [
             f"BDQ run summary for {self.dataset}",
@@ -61,7 +64,7 @@ class RunSummary:
                 lines.append(f"WARNING: {self.markers.warning()}")
         lines.append("")
         for binding in self.bindings:
-            if binding.label in self.counting:
+            if is_counting_measure(binding.info):
                 continue
             counts = self.by_test.get(binding.label, Counter())
             shown = ", ".join(f"{k}={v}" for k, v in sorted(counts.items())) or "no responses"
@@ -125,7 +128,7 @@ class RunSummary:
     def add(self, response: RecordResponse) -> None:
         self.records = max(self.records, response.record)
         self.responses += 1
-        if response.kind == "Measure":  # a per-record counting Measure
+        if response.label in self._counting_labels:  # other Measures read data like a Test
             key = str(response.result) if response.result is not None else response.status
             self.counting.setdefault(response.label, {}).setdefault(response.phase, Counter())[
                 key

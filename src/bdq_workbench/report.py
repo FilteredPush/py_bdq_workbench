@@ -7,6 +7,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
+from .run.binding import is_counting_measure
 from .run.summary import RunSummary
 
 
@@ -65,7 +66,7 @@ def build_document(summary: RunSummary, info: ReportInfo) -> list[Block]:
 
     rows = []
     for binding in summary.bindings:
-        if binding.label in summary.counting:
+        if is_counting_measure(binding.info):
             continue
         counts: Mapping[str, int] = summary.by_test.get(binding.label, {})
         after = summary.post.get(binding.label)
