@@ -118,7 +118,12 @@ class Runner:
             NETWORK: Lane(NETWORK, limits[NETWORK]),
         }
         return Dispatcher(
-            executor, lanes, self.scheduling.retry, self.stats, batch=batch, in_flight=size * 8
+            executor,
+            lanes,
+            self.scheduling.retry,
+            self.stats,
+            batch=batch,
+            in_flight=size * 4 * max(batch.values(), default=1) * 2,
         )
 
     def close(self) -> None:
@@ -155,7 +160,13 @@ class Runner:
 
     def _miss(self, item: Binding, data: Values, number: int) -> Outcome:
         key = self._key(item, data, number)
-        found = self._memo[key] = self.dispatcher.run([self._unit(key, item, data)])[key]
+        unit = self._unit(key, item, data)
+        if not self.parallel and unit.lane == CPU:  # nothing to schedule, retry or throttle
+            self.stats.calls += 1
+            self.stats.calls_by_lane[CPU] += 1
+            found = self._memo[key] = call_unit(self.registry, unit)[0]
+        else:
+            found = self._memo[key] = self.dispatcher.run([unit])[key]
         return found
 
     def prepare(
