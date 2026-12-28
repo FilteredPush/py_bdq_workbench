@@ -1,4 +1,4 @@
-"""Distinct-tuple deduplication and the thread scheduler.
+"""Distinct-tuple deduplication and the parallel scheduler.
 
 A SingleRecord Test reads only the terms it declares and its Parameters, so two
 records with the same values for those terms get the same Response. ``Runner``
@@ -7,10 +7,11 @@ with no normalization, and a Test runs once per distinct tuple however many
 records share it, in every phase: the PRE Responses of records an Amendment did
 not touch are the POST Responses by the same key.
 
-With several workers a chunk of records is *prepared* first: the Tests the
-record loop will ask for are run on a thread pool, the distinct tuples of the
-Tests dispatched round-robin so that no Test fills the pool. Preparing only fills
-the memo; the record loop that builds the Responses is the same code as the
+With several workers (threads, or processes with their own provider contexts) a
+chunk of records is *prepared* first: the Tests the record loop will ask for are run
+through the dispatcher (``dispatch.py``: resource lanes, throttling, retries), the
+distinct tuples of the Tests dispatched round-robin so that no Test fills the pool.
+Preparing only fills the memo; the record loop that builds the Responses is the same code as the
 serial run and reads the memo (running anything missing inline), so the output
 order depends only on record and Test order, never on scheduling, and a wrong
 guess at what to prepare costs time, not correctness. Counting Measures are
@@ -18,8 +19,7 @@ cheap and depend on one record's Responses; they are never deduplicated.
 """
 
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
-from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from itertools import zip_longest
 from typing import Any
 
@@ -27,52 +27,114 @@ from bdq_qc.ffdq import DQResponse, Registry
 
 from ..model import Record
 from .binding import Binding, Unable
+from .dispatch import (
+    Dispatcher,
+    Executor,
+    Failure,
+    InlineExecutor,
+    Key,
+    Outcome,
+    ProcessExecutor,
+    RegistryFactory,
+    ThreadExecutor,
+    Unit,
+    call_unit,
+)
 from .phases import AMENDED_STATUSES, apply_proposal
+from .resilience import CPU, LANES, NETWORK, Lane, RetryPolicy, RunStats, lane_limits
 
 DEFAULT_CHUNK = 2000
 MAX_MEMO = 500_000  # entries; the memo is emptied between chunks when it has grown past this
+PROCESS_BATCH = 32  # units per task for the cpu lane in process mode: fewer, larger messages
 
 Values = Mapping[str, str | None]
+Call = Callable[[Binding, Values, int], Outcome]
+
+__all__ = ["Call", "Failure", "Outcome", "Runner", "Scheduling", "invoke_test", "round_robin"]
 
 
 @dataclass(frozen=True)
-class Failure:
-    """A Test that raised or returned a non-Response; ``why`` becomes the ERROR comment."""
+class Scheduling:
+    """How Test calls are run beyond the thread count: processes, lanes and retries."""
 
-    why: str
-
-
-Outcome = DQResponse[Any] | Failure
-Call = Callable[[Binding, Values, int], Outcome]
+    processes: int = 1
+    factory: Callable[[], Registry] | None = None  # builds a worker's registry (picklable)
+    start_method: str | None = None  # multiprocessing start method; None is the platform's
+    network_limit: int | None = None  # concurrent network-lane calls (default: the workers)
+    retry: RetryPolicy = field(default_factory=RetryPolicy)
+    lane_overrides: Mapping[str, str] = field(default_factory=dict)  # Test label or GUID -> lane
 
 
 def invoke_test(registry: Registry, item: Binding, data: Values) -> Outcome:
-    """Run one SingleRecord Test; a Test must not abort the run."""
-    try:
-        response = registry.run_test(item.info.guid, data, item.parameters)
-        if not isinstance(response, DQResponse):
-            raise TypeError(f"returned {type(response).__name__}, not a DQResponse")
-    except Exception as error:
-        return Failure(f"{type(error).__name__}: {error}")
-    return response
+    """Run one SingleRecord Test directly; a Test must not abort the run."""
+    unit = Unit((), item.info.guid, tuple(sorted(item.parameters.items())), data)
+    return call_unit(registry, unit)[0]
 
 
 class Runner:
     """Memoizing, optionally parallel, Test calls with the signature of ``Call``."""
 
-    def __init__(self, registry: Registry, dedup: bool = True, workers: int = 1) -> None:
+    def __init__(
+        self,
+        registry: Registry,
+        dedup: bool = True,
+        workers: int = 1,
+        scheduling: Scheduling | None = None,
+        stats: RunStats | None = None,
+        *,
+        dispatcher: Dispatcher | None = None,
+    ) -> None:
+        scheduling = scheduling or Scheduling()
+        for lane in scheduling.lane_overrides.values():
+            if lane not in LANES:
+                raise ValueError(f"unknown lane {lane!r}; use {' or '.join(LANES)}")
         self.registry = registry
         self.dedup = dedup
         self.workers = max(1, workers)
-        self._memo: dict[tuple[Any, ...], Outcome] = {}
+        self.processes = max(1, scheduling.processes)
+        self.scheduling = scheduling
+        self.stats = stats if stats is not None else RunStats()
+        self.parallel = self.workers > 1 or self.processes > 1
+        self._memo: dict[Key, Outcome] = {}
         self._prefix: dict[int, tuple[Any, ...]] = {}
-        self._pool = ThreadPoolExecutor(self.workers) if self.workers > 1 else None
+        self._lanes: dict[int, str] = {}
+        self.dispatcher = dispatcher or self._dispatcher()
+
+    def _dispatcher(self) -> Dispatcher:
+        size = max(self.workers, self.processes)
+        executor: Executor
+        batch = {}
+        if self.processes > 1:
+            factory = self.scheduling.factory or RegistryFactory()
+            executor = ProcessExecutor(self.processes, factory, self.scheduling.start_method)
+            batch = {CPU: PROCESS_BATCH}
+        elif self.workers > 1:
+            executor = ThreadExecutor(self.registry, self.workers)
+        else:
+            executor = InlineExecutor(self.registry)
+        limits = lane_limits(size, self.scheduling.network_limit)
+        lanes = {
+            CPU: Lane(CPU, limits[CPU] * 4, breaker=False),
+            NETWORK: Lane(NETWORK, limits[NETWORK]),
+        }
+        return Dispatcher(
+            executor, lanes, self.scheduling.retry, self.stats, batch=batch, in_flight=size * 8
+        )
 
     def close(self) -> None:
-        if self._pool is not None:
-            self._pool.shutdown(wait=True, cancel_futures=True)
+        self.dispatcher.close()
 
-    def _key(self, item: Binding, data: Values, number: int) -> tuple[Any, ...]:
+    def _lane(self, item: Binding) -> str:
+        found = self._lanes.get(id(item))
+        if found is None:
+            overrides = self.scheduling.lane_overrides
+            found = overrides.get(item.info.label) or overrides.get(item.info.guid)
+            if found is None:
+                found = NETWORK if item.info.providers else CPU
+            self._lanes[id(item)] = found
+        return found
+
+    def _key(self, item: Binding, data: Values, number: int) -> Key:
         prefix = self._prefix.get(id(item))
         if prefix is None:
             prefix = (item.info.guid, tuple(sorted(item.parameters.items())), item.input_terms)
@@ -80,11 +142,20 @@ class Runner:
         values = tuple(data.get(term) for term in prefix[2])
         return (prefix[0], prefix[1], values, None if self.dedup else number)
 
+    def _unit(self, key: Key, item: Binding, data: Values) -> Unit:
+        values = {term: data.get(term) for term in item.input_terms}
+        return Unit(key, key[0], key[1], values, self._lane(item))
+
     def call(self, item: Binding, data: Values, number: int) -> Outcome:
+        found = self._memo.get(self._key(item, data, number))
+        if found is not None:
+            self.stats.memo_hits += 1
+            return found
+        return self._miss(item, data, number)
+
+    def _miss(self, item: Binding, data: Values, number: int) -> Outcome:
         key = self._key(item, data, number)
-        found = self._memo.get(key)
-        if found is None:
-            found = self._memo[key] = invoke_test(self.registry, item, data)
+        found = self._memo[key] = self.dispatcher.run([self._unit(key, item, data)])[key]
         return found
 
     def prepare(
@@ -93,10 +164,10 @@ class Runner:
         checks: Sequence[Binding | Unable],
         amendments: Sequence[Binding | Unable],
     ) -> None:
-        """Run, on the pool, the Test calls that processing ``batch`` will ask for."""
+        """Run, through the dispatcher, the Test calls that processing ``batch`` will ask for."""
         if len(self._memo) > MAX_MEMO or not self.dedup:
             self._memo.clear()
-        if self._pool is None:
+        if not self.parallel:
             return
         runnable = [c for c in checks if isinstance(c, Binding)]
         self._fill(runnable, [(r.number, r.values) for r in batch])
@@ -109,7 +180,7 @@ class Runner:
         for step in steps:
             self._fill([step], list(working.items()))
             for number, data in working.items():
-                response = self.call(step, data, number)
+                response = self._peek(step, data, number)
                 if (
                     isinstance(response, DQResponse)
                     and response.status in AMENDED_STATUSES
@@ -122,21 +193,23 @@ class Runner:
                         touched.add(number)
         self._fill(runnable, [(n, working[n]) for n in sorted(touched)])
 
+    def _peek(self, item: Binding, data: Values, number: int) -> Outcome:
+        """The memoized outcome, running it if the fill did not (an abandoned run, say)."""
+        found = self._memo.get(self._key(item, data, number))
+        return found if found is not None else self._miss(item, data, number)
+
     def _fill(self, items: Sequence[Binding], records: Sequence[tuple[int, Values]]) -> None:
         """Run the missing distinct tuples, dispatching the Tests' groups round-robin."""
-        assert self._pool is not None
-        queues: list[list[tuple[tuple[Any, ...], Binding, Values]]] = []
+        queues: list[list[Unit]] = []
         for item in items:
-            wanted: dict[tuple[Any, ...], tuple[Binding, Values]] = {}
+            wanted: dict[Key, Unit] = {}
             for number, data in records:
                 key = self._key(item, data, number)
                 if key not in self._memo and key not in wanted:
-                    wanted[key] = (item, data)
-            queues.append([(key, b, dict(d)) for key, (b, d) in wanted.items()])
+                    wanted[key] = self._unit(key, item, data)
+            queues.append(list(wanted.values()))
         order = list(round_robin(queues))
-        outcomes = self._pool.map(lambda t: invoke_test(self.registry, t[1], t[2]), order)
-        for (key, _, _), outcome in zip(order, outcomes, strict=True):
-            self._memo[key] = outcome
+        self._memo.update(self.dispatcher.run(order))
 
 
 def round_robin(queues: Iterable[Iterable[Any]]) -> Iterator[Any]:
