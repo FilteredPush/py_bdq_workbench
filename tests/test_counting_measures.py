@@ -9,8 +9,9 @@ import pytest
 
 from bdq_workbench.cli import main
 from conformance import EXTRACT, FIXTURE, read_rows
-from test_real_measures import jsonl, write_dataset
+from test_real_measures import implemented_measures, jsonl, write_dataset
 
+RECORDS = len(read_rows(EXTRACT))
 REPLAY = f"gbif-vocabularies={FIXTURE}"
 COUNTING = (
     "MEASURE_AMENDMENTS_PROPOSED",
@@ -69,9 +70,9 @@ def test_per_record_counts_equal_the_records_own_responses(full):
                 for r in responses
                 if r["label"] == label and r["phase"] == phase
             }
-            assert len(got) == 190, (label, phase)
+            assert len(got) == RECORDS, (label, phase)
             want = expected(responses, phase, label)
-            assert got == {n: want[n] for n in range(1, 191)}, (label, phase)
+            assert got == {n: want[n] for n in range(1, RECORDS + 1)}, (label, phase)
     compliant = {
         r["result"]
         for r in responses
@@ -86,7 +87,7 @@ def test_counting_measures_are_per_record_not_multirecord(full):
     assert {r["kind"] for r in rows} == {"Measure"}
     assert all(isinstance(r["result"], int) and r["status"] == "RUN_HAS_RESULT" for r in rows)
     assert not {m["label"] for m in measures} & set(COUNTING)
-    assert len(measures) == 28
+    assert len(measures) == len(implemented_measures())
 
 
 def test_only_tests_that_ran_are_counted(tmp_path):
@@ -103,14 +104,14 @@ def test_only_tests_that_ran_are_counted(tmp_path):
     assert counts == {r["record"]: int(r["result"] == "COMPLIANT") for r in ran}
     assert sum(counts.values()) > 0
     proposed = [r for r in responses if r["label"] == "MEASURE_AMENDMENTS_PROPOSED"]
-    assert len(proposed) == 190 and {r["result"] for r in proposed} == {0}
+    assert len(proposed) == RECORDS and {r["result"] for r in proposed} == {0}
     assert {r["phase"] for r in proposed} == {"PRE_AMENDMENT"}
 
 
 def test_measure_alone_counts_zero_and_is_bound(tmp_path):
     responses, _ = run(tmp_path, "MEASURE_VALIDATIONTESTS_NOTCOMPLIANT")
     assert {r["result"] for r in responses} == {0}
-    assert len(responses) == 190
+    assert len(responses) == RECORDS
 
 
 def test_report_lists_counting_measures_apart(tmp_path):
