@@ -34,6 +34,7 @@ from bdq_qc.ffdq import discover, parse_response_list
 from bdq_qc.runner import main as bdq_run
 
 from bdq_workbench.cli import main as workbench
+from bdq_workbench.run.binding import is_counting_measure
 
 HERE = Path(__file__).parent
 FIXTURE = HERE / "fixtures" / "gbif_vocabularies.json"
@@ -85,8 +86,7 @@ def run_bdq_run(
 
 
 def is_counting(label: str) -> bool:
-    info = discover().info(label)
-    return info.kind == "Measure" and info.resource_type == "SingleRecord"
+    return is_counting_measure(discover().info(label))
 
 
 def run_counting(

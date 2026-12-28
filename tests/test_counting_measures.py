@@ -133,3 +133,14 @@ def test_xlsx_has_a_sheet_for_counting_measures(tmp_path):
     assert "MEASURE_AMENDMENTS_PROPOSED" not in {
         row[0] for row in book["Tests"].iter_rows(values_only=True)
     }
+
+
+def test_only_response_counting_measures_are_counting():
+    from bdq_qc.ffdq import discover
+
+    from bdq_workbench.run.binding import is_counting_measure
+
+    registry = discover()
+    counting = {label for label in registry.labels() if is_counting_measure(registry.info(label))}
+    assert "MEASURE_VALIDATIONTESTS_COMPLIANT" in counting
+    assert "MEASURE_EVENTDATE_DURATIONINSECONDS" not in counting  # reads dwc:eventDate

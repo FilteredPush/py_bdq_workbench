@@ -1,6 +1,5 @@
 """The provenance every report carries: versions, inputs, settings and date."""
 
-import hashlib
 from collections.abc import Mapping, Sequence
 from importlib import metadata
 from pathlib import Path
@@ -8,6 +7,7 @@ from pathlib import Path
 from bdq_qc.baseline import BDQ_BASELINE
 
 from .. import __version__
+from ..ingest import path_sha256
 
 DATE = "Generated"
 INPUT_NAME = "Input file"
@@ -15,11 +15,8 @@ INPUT_HASH = "Input SHA-256"
 
 
 def file_sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    with open(path, "rb") as handle:
-        for chunk in iter(lambda: handle.read(1 << 20), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
+    """SHA-256 of a file; of a directory, over its file names and contents in name order."""
+    return path_sha256(path)
 
 
 def library_version() -> str:

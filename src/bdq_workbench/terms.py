@@ -42,6 +42,8 @@ class TermResolver:
         for namespace, prefix in _BY_NAMESPACE.items():
             if text.startswith(namespace):
                 return f"{prefix}:{text[len(namespace) :]}"
+        if "://" in text:  # the IRI of a term from another vocabulary stays as written
+            return text
         head, colon, local = text.partition(":")
         if colon and head in NAMESPACES and not local.startswith("//"):
             return text

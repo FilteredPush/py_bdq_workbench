@@ -10,7 +10,7 @@ runs them in the BDQ phases, aggregates the Responses into MultiRecord Measures,
 and reports the results. It is the Python counterpart of the Java
 [bdq_workbench](https://github.com/FilteredPush/bdq_workbench).
 
-Status: early development (W0 to W6 implemented). See [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md)
+Status: early development (W0 to W7 implemented). See [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md)
 for the design, the steps (W0 onward) and the markers (WB-A to WB-E) that the
 `py_bdq_qc` plan depends on.
 
@@ -48,6 +48,30 @@ working copy (`AMENDMENT`), and Validations and Issues run again on the amended
 values (`POST_AMENDMENT`). A second Amendment proposing a different value for a term
 an earlier one changed is reported as a conflict and not applied. `--amended-csv FILE`
 writes the final data and `--changes FILE` the proposed changes.
+
+Input: a CSV/TSV file, a Darwin Core Archive (zip or directory; `meta.xml` with a core
+and extensions) or a Data Package (`datapackage.json`, directory or zip). All values stay
+strings. By default only the grain table is read (the occurrences, else the core) and a
+note says which related tables were not joined. A dataset view joins related tables to
+the grain table, one row per grain record:
+
+```
+bdq-workbench inspect event-core.zip --counts        # tables, columns, relationships
+bdq-workbench suggest-view event-core.zip -o view.yaml   # review, edit, keep
+bdq-workbench run event-core.zip --view view.yaml --tests all
+bdq-workbench run event-core.zip --auto-view --join-policy media=aggregate --tests all
+```
+
+Join policies, for a record with several related rows: `error` (stop, naming the
+rows), `first`, `last`, `aggregate` (non-empty values joined with ` | `), `reject`
+(the value is empty) and `expand` (one record per related row; at most one table).
+`suggest-view` uses `first` only where the data show no record with several rows and
+`error` otherwise; `--auto-view` defaults to `first`. A saved view carries a
+fingerprint of the tables and columns and is refused for a different dataset. Reports
+cite the source file and line of joined values (XLSX Initial Values: `Source` and
+`Joined rows`). Limits: direct (one-hop) relationships only; remote schemas, remote
+resources and inline data of a Data Package are skipped with a note; `expand` does not
+roll results back up to the grain record.
 
 Options: `--tests` (labels, GUIDs or `all`), `--param TERM=VALUE`,
 `--filter TERM=V1|V2`, `--live NAME`, `--replay NAME=FILE`, `--summary FILE`.

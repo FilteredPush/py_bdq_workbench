@@ -21,6 +21,7 @@ class ReportInfo:
     filters: Sequence[str] = ()
     parameters: Mapping[str, str] = field(default_factory=dict)
     warnings: Sequence[str] = ()
+    dataset_view: str | None = None
     measure_phase: str | None = None
     deferred_measures: int = 0
     provenance: Mapping[str, str] = field(default_factory=dict)
@@ -54,6 +55,8 @@ def build_document(summary: RunSummary, info: ReportInfo) -> list[Block]:
         overview.append(["Policies", ", ".join(f"{k} ({n} Tests)" for k, n in info.policies)])
     if summary.markers is not None:
         overview.append(["Synthetic or modified example data", summary.markers.summary_line()])
+    if info.dataset_view:
+        overview.append(["Dataset view", info.dataset_view])
     overview.extend(["Record filter", f] for f in info.filters)
     overview.extend(["Parameter", f"{k} = {v}"] for k, v in sorted(info.parameters.items()))
     doc += [("h", "Overview"), ("table", ["Item", "Value"], overview)]
