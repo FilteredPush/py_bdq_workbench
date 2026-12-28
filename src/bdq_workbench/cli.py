@@ -3,7 +3,7 @@
 import argparse
 import json
 import sys
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from contextlib import ExitStack
 from dataclasses import asdict
 from datetime import datetime, timezone
@@ -12,8 +12,8 @@ from pathlib import Path
 from typing import Any
 
 from bdq_qc.baseline import BDQ_BASELINE
-from bdq_qc.ffdq import Context, DQResponse, Provider, Registry, discover, standard_tests
-from bdq_qc.providers import CachedProvider, HttpProvider, ReplayProvider
+from bdq_qc.ffdq import ConfigurationError, Context, DQResponse, Registry, discover, standard_tests
+from bdq_qc.providers import replay_context, standard_context
 
 from . import __version__
 from .ingest import read_delimited
@@ -41,18 +41,29 @@ from .run import (
 from .terms import TermResolver
 
 
-def _with_providers(registry: Registry, replay: Sequence[str], live: Sequence[str]) -> Registry:
-    if not replay and not live:
-        return registry
-    providers: dict[str, Provider] = {}
-    for item in replay:
-        name, separator, path = item.partition("=")
-        if not separator or not name or not path:
-            raise ValueError(f"--replay expects NAME=FILE, not {item!r}")
-        providers[name] = ReplayProvider.from_file(path)
-    for name in live:
-        providers[name] = CachedProvider(HttpProvider(name, "live"))
-    return registry.bind(Context(providers))
+def _context(
+    replay: Sequence[str], live: Sequence[str], options: Mapping[str, Any] | None = None
+) -> Context:
+    """The provider context: strict replay when ``--replay`` is given, else cached live.
+
+    Construction does no network I/O. ``--replay`` is for development only; it answers
+    from recorded files and never falls back to the network.
+    """
+    if replay:
+        fixtures: dict[str, str] = {}
+        for item in replay:
+            name, separator, path = item.partition("=")
+            if not separator or not name or not path:
+                raise ValueError(f"--replay expects NAME=FILE, not {item!r}")
+            fixtures[name] = path
+        try:
+            context = replay_context(fixtures)
+        except (OSError, ValueError, KeyError) as error:
+            raise ConfigurationError(f"cannot read a --replay fixture: {error}") from error
+        if live:
+            context = standard_context(live, extra=context.providers, **(options or {}))
+        return context
+    return standard_context(live or None, **(options or {}))
 
 
 def _select(registry: Registry, requested: Sequence[str]) -> tuple[list[str], list[PlannedTest]]:
@@ -167,9 +178,18 @@ def _use_cases(args: argparse.Namespace) -> int:
     return 0
 
 
-def _run(args: argparse.Namespace, registry: Registry | None = None) -> int:
+def _run(
+    args: argparse.Namespace,
+    registry: Registry | None = None,
+    provider_options: Mapping[str, Any] | None = None,
+) -> int:
     registry = registry or discover()
-    registry = _with_providers(registry, args.replay, args.live)
+    try:
+        context = _context(args.replay, args.live, provider_options)
+    except (ConfigurationError, ValueError) as error:
+        print(f"bdq-workbench: {error}", file=sys.stderr)
+        return 2
+    registry = registry.bind(context)
     resolver = TermResolver()
     started = args.report_date or datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%SZ")
     try:
@@ -193,6 +213,11 @@ def _run(args: argparse.Namespace, registry: Registry | None = None) -> int:
         for term in filtered.unknown_terms:
             print(f"warning: filter term {term} is not in the data", file=sys.stderr)
     items, chosen = _plan_items(registry, plan, labels, dataset.terms, parameters, measures)
+    try:
+        registry.check_providers(context, [i.info.guid for i in items if isinstance(i, Binding)])
+    except ConfigurationError as error:
+        print(f"bdq-workbench: {error}", file=sys.stderr)
+        return 2
     specs, warnings = plan_measures(chosen, registry, items)
     if args.preflight:
         print(_preflight(items, specs, warnings), end="")
@@ -282,7 +307,11 @@ def _run(args: argparse.Namespace, registry: Registry | None = None) -> int:
     return 0
 
 
-def main(argv: Sequence[str] | None = None, registry: Registry | None = None) -> int:
+def main(
+    argv: Sequence[str] | None = None,
+    registry: Registry | None = None,
+    provider_options: Mapping[str, Any] | None = None,
+) -> int:
     parser = argparse.ArgumentParser(
         prog="bdq-workbench", description="Run BDQ Tests on Darwin Core data."
     )
@@ -341,14 +370,16 @@ def main(argv: Sequence[str] | None = None, registry: Registry | None = None) ->
         action="append",
         default=[],
         metavar="NAME=FILE",
-        help="answer provider NAME from a recorded file; repeatable",
+        help="development only: answer provider NAME from a recorded file, strictly and with no "
+        "network fallback; repeatable",
     )
     run.add_argument(
         "--live",
         action="append",
         default=[],
         metavar="NAME",
-        help="answer provider NAME from the live service; repeatable",
+        help="use only the named cached live provider(s) (default: all standard providers; "
+        "no network until a Test needs one); repeatable",
     )
     cases = commands.add_parser("use-cases", help="list the Use Cases and their Policy sizes")
     cases.add_argument("--definitions", action="append", default=[], metavar="FILE")
@@ -356,7 +387,7 @@ def main(argv: Sequence[str] | None = None, registry: Registry | None = None) ->
     if args.command == "use-cases":
         return _use_cases(args)
     if args.command == "run":
-        return _run(args, registry)
+        return _run(args, registry, provider_options)
     parser.print_usage(sys.stderr)
     return 2
 

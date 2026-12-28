@@ -10,7 +10,7 @@ runs them in the BDQ phases, aggregates the Responses into MultiRecord Measures,
 and reports the results. It is the Python counterpart of the Java
 [bdq_workbench](https://github.com/FilteredPush/bdq_workbench).
 
-Status: early development. See [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md)
+Status: early development (W0 to W5a implemented). See [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md)
 for the design, the steps (W0 onward) and the markers (WB-A to WB-E) that the
 `py_bdq_qc` plan depends on.
 
@@ -21,14 +21,26 @@ Run SingleRecord Tests on a CSV/TSV file whose headers are Darwin Core terms:
 ```
 bdq-workbench run occurrences.csv --tests all -o responses.jsonl
 bdq-workbench run occurrences.csv --tests VALIDATION_SEX_STANDARD \
-    --param bdqval:sourceAuthority=... --replay gbif-vocabularies=vocab.json
+    --param bdqval:sourceAuthority=...
 ```
+
+Providers: with no provider flags the Tests that consult an authority (for example
+GBIF vocabularies) use the library's cached live providers; nothing is fetched until a
+Test needs it. Before running, the workbench checks that every selected Test's provider
+is available and otherwise stops with a one-line error (exit status 2). `--live NAME`
+restricts the context to the named providers. `--replay NAME=FILE` is for development
+validation only: it answers from a recorded fixture (for example
+`tests/fixtures/gbif_vocabularies.json`), strictly, with no network fallback; it is not
+an offline mode for datasets.
+
+A Test that raises on a record gets an `ERROR` Response for that record (the exception
+in the comment) and the run continues; the summary and report list such Tests.
 
 Select Tests by Use Case from the packaged BDQ baseline RDF: `bdq-workbench use-cases`
 lists them; `bdq-workbench run FILE --use-case Alien-Species` runs the Use Case's
 implemented SingleRecord Tests and gives every record an `UNABLE_TO_RUN` Response for
 Tests with no implementation; `--preflight` shows the binding without running;
-`--definitions FILE` supplies other RDF. MultiRecord Measures arrive with W5.
+`--definitions FILE` supplies other RDF. MultiRecord Measures are described below.
 
 Amendments: when Amendments are selected, Validations and Issues run on the original
 values (`PRE_AMENDMENT`), Amendments run one at a time in dependency order on a
@@ -38,7 +50,7 @@ an earlier one changed is reported as a conflict and not applied. `--amended-csv
 writes the final data and `--changes FILE` the proposed changes.
 
 Options: `--tests` (labels, GUIDs or `all`), `--param TERM=VALUE`,
-`--filter TERM=V1|V2`, `--replay NAME=FILE`, `--live NAME`, `--summary FILE`.
+`--filter TERM=V1|V2`, `--live NAME`, `--replay NAME=FILE`, `--summary FILE`.
 Output is one JSON line per record and Test, and a text summary on stdout.
 
 ## Development

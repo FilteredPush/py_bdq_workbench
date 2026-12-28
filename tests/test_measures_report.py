@@ -8,6 +8,7 @@ from bdq_qc.ffdq import (
     CompletenessValue,
     ComplianceValue,
     DQResponse,
+    Registry,
     ResultState,
     discover,
     measure,
@@ -60,10 +61,17 @@ def qa(
 seen: list[Sequence[DQResponse[ComplianceValue]]] = []
 
 
+def validation_only() -> Registry:
+    """The library implements these Measures now; the tests use fakes in their place."""
+    reg = Registry()
+    reg.register(discover()["VALIDATION_BASISOFRECORD_NOTEMPTY"])
+    return reg
+
+
 @pytest.fixture
 def registry():
     seen.clear()
-    reg = discover()
+    reg = validation_only()
     reg.register(count_compliant)
     reg.register(qa)
     return reg
@@ -153,7 +161,7 @@ def test_measure_without_implementation_is_unable_to_run(tmp_path):
         "-o",
         str(tmp_path / "o"),
     ]
-    assert main([*argv, "--measures", str(measures)], registry=discover()) == 0
+    assert main([*argv, "--measures", str(measures)], registry=validation_only()) == 0
     rows = [json.loads(x) for x in measures.read_text().splitlines()]
     assert rows and all(r["status"] == "UNABLE_TO_RUN" for r in rows)
 

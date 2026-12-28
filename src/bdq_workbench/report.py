@@ -119,6 +119,20 @@ def build_document(summary: RunSummary, info: ReportInfo) -> list[Block]:
                 [[k, str(v)] for k, v in sorted(summary.external.items())],
             ),
         ]
+    if summary.errors:
+        doc += [
+            ("h", "Tests that raised an error"),
+            (
+                "p",
+                "A Test raised an exception on these records; each has an ERROR Response "
+                "whose comment names it, and the run continued.",
+            ),
+            (
+                "table",
+                ["Test", "Records"],
+                [[k, str(v)] for k, v in sorted(summary.errors.items())],
+            ),
+        ]
     return doc
 
 
