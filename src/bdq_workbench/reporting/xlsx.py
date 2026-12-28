@@ -17,7 +17,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from ..model import Dataset
+from ..model import Dataset, Record
 from ..report import ReportInfo, build_document
 from ..run.output import read_jsonl
 from ..run.summary import RunSummary
@@ -189,10 +189,14 @@ def write_xlsx(
     for name, accept in kinds:
         sheet(name, _RESPONSE_HEAD, stream(accept))
     if dataset is not None:
+        extra = ["Source", "Joined rows"] if dataset.relational else []
         sheet(
             "Initial Values",
-            ["Record", *dataset.terms],
-            ([r.number, *(r.get(t) or "" for t in dataset.terms)] for r in dataset.records()),
+            ["Record", *dataset.terms, *extra],
+            (
+                [r.number, *(r.get(t) or "" for t in dataset.terms), *_origin_cells(r, extra)]
+                for r in dataset.records()
+            ),
         )
     if amended_csv is not None:
         sheet("Final Values", *_final_values(amended_csv))
@@ -200,6 +204,19 @@ def write_xlsx(
     buffer = io.BytesIO()
     workbook.save(buffer)
     path.write_bytes(_normalized(buffer.getvalue()))
+
+
+def _origin_cells(record: Record, extra: list[str]) -> list[str]:
+    """Where a record of a relational view came from: its grain row and the rows joined."""
+    if not extra:
+        return []
+    grain = f"{record.source.file}:{record.source.line}" if record.source else ""
+    joined = dict.fromkeys(
+        f"{cell.source.file}:{cell.source.line}"
+        for cells in record.origins.values()
+        for cell in cells
+    )
+    return [grain, "; ".join(joined)]
 
 
 def _final_values(path: Path) -> tuple[list[str], Iterator[list[str]]]:

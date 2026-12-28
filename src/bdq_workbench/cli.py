@@ -22,7 +22,16 @@ from bdq_qc.ffdq import (
 from bdq_qc.providers import replay_context, standard_context
 
 from . import __version__
-from .ingest import read_delimited
+from .ingest import (
+    JoinPolicy,
+    OpenedInput,
+    open_input,
+    read_schema,
+    relation_stats,
+    save_view,
+    suggest_view,
+    view_to_yaml,
+)
 from .model import RecordFilter, scan_markers
 from .policy import PlannedTest, TestPlan, TestStatus, build_plan, load_definitions
 from .report import ReportInfo, render_markdown, render_text
@@ -79,6 +88,99 @@ def _context(
             context = standard_context(live, extra=context.providers, **(options or {}))
         return context
     return standard_context(live or None, **(options or {}))
+
+
+def _policies(items: Sequence[str]) -> tuple[JoinPolicy | None, dict[str, JoinPolicy]]:
+    """``--join-policy`` values: ``POLICY`` for every table, ``TABLE=POLICY`` for one."""
+    default: JoinPolicy | None = None
+    per_table: dict[str, JoinPolicy] = {}
+    for item in items:
+        table, equals, name = item.rpartition("=")
+        try:
+            policy = JoinPolicy(name.strip().lower())
+        except ValueError:
+            known = ", ".join(p.value for p in JoinPolicy)
+            raise ValueError(
+                f"--join-policy expects [TABLE=]POLICY, POLICY one of {known}"
+            ) from None
+        if equals:
+            per_table[table.strip()] = policy
+        else:
+            default = policy
+    return default, per_table
+
+
+def _open(args: argparse.Namespace, resolver: TermResolver) -> OpenedInput:
+    default, per_table = _policies(args.join_policy)
+    view = Path(args.view) if args.view else None
+    if view is not None and (args.auto_view or args.join_policy):
+        raise ValueError("--view cannot be combined with --auto-view or --join-policy")
+    return open_input(
+        Path(args.input),
+        resolver,
+        table=args.table,
+        view=view,
+        auto_view=args.auto_view,
+        multi_policy=default or JoinPolicy.FIRST,
+        policies=per_table,
+    )
+
+
+def _inspect(args: argparse.Namespace) -> int:
+    try:
+        schema = read_schema(Path(args.input), TermResolver())
+        stats = relation_stats(schema, schema.default_grain().name) if args.counts else {}
+    except (ValueError, OSError) as error:
+        print(f"bdq-workbench: {error}", file=sys.stderr)
+        return 2
+    grain = schema.default_grain()
+    print(
+        f"{schema.source}: {schema.format}, {len(schema.tables)} table(s), "
+        f"default grain {grain.name}"
+    )
+    for table in schema.tables:
+        print(f"{table.describe()}: {len(table.term_columns)} columns")
+        print(f"    {', '.join(table.term_columns)}")
+    for relationship in schema.relationships:
+        print(f"relationship: {relationship.describe()}")
+    for found in stats.values():
+        print(
+            f"{grain.name} -> {found.table}: {found.without} of {found.grain_rows} rows without "
+            f"a related row, {found.with_many} with several (at most {found.most})"
+        )
+    for note in schema.notes:
+        print(f"note: {note}")
+    return 0
+
+
+def _suggest_view(args: argparse.Namespace) -> int:
+    try:
+        default, per_table = _policies(args.join_policy)
+        schema = read_schema(Path(args.input), TermResolver())
+        grain = None
+        if args.table:
+            found = schema.find(args.table)
+            if found is None:
+                raise ValueError(f"no table {args.table!r}")
+            grain = found.name
+        resolver = TermResolver()
+        terms = [resolver.resolve(t.strip()) for t in args.terms.split(",")] if args.terms else None
+        view = suggest_view(
+            schema,
+            grain,
+            terms=terms,
+            multi_policy=default or JoinPolicy.ERROR,
+            policies=per_table,
+        )
+    except (ValueError, OSError) as error:
+        print(f"bdq-workbench: {error}", file=sys.stderr)
+        return 2
+    if args.output:
+        save_view(view, Path(args.output))
+        print(f"wrote {args.output}: {view.describe()}", file=sys.stderr)
+    else:
+        print(view_to_yaml(view), end="")
+    return 0
 
 
 def _select(registry: Registry, requested: Sequence[str]) -> tuple[list[str], list[PlannedTest]]:
@@ -216,7 +318,16 @@ def _run(
     if not labels and not measures and plan is None:
         print("bdq-workbench: no Tests selected; use --tests or --use-case", file=sys.stderr)
         return 2
-    dataset = read_delimited(Path(args.input), resolver)
+    try:
+        opened = _open(args, resolver)
+    except (ValueError, OSError) as error:
+        print(f"bdq-workbench: {error}", file=sys.stderr)
+        return 2
+    dataset = opened.dataset
+    for note in opened.notes:
+        print(f"note: {note}", file=sys.stderr)
+    if args.save_view and opened.view is not None:
+        save_view(opened.view, Path(args.save_view))
     if filters:
         dataset, filtered = dataset.filtered(filters)
         print(f"filters kept {filtered.kept} of {filtered.total} records", file=sys.stderr)
@@ -309,7 +420,8 @@ def _run(
             policies=[(p.kind, len(p.test_guids)) for p in plan.policies] if plan else (),
             filters=args.filter,
             parameters=parameters,
-            warnings=warnings,
+            warnings=[*opened.notes, *warnings],
+            dataset_view=opened.view.describe() if opened.view is not None else None,
             measure_phase=phase.lower().replace("_", "-") if specs else None,
             provenance=build_provenance(
                 started,
@@ -317,6 +429,7 @@ def _run(
                 replay=args.replay,
                 live=args.live,
                 measure_phase=phase if specs else None,
+                settings={"Input format": opened.format},
             ),
         )
         if args.report:
@@ -363,8 +476,39 @@ def main(
     )
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     commands = parser.add_subparsers(dest="command")
-    run = commands.add_parser("run", help="run Tests on a CSV/TSV file of Darwin Core terms")
-    run.add_argument("input", help="CSV or TSV file; headers are Darwin Core terms")
+    run = commands.add_parser(
+        "run", help="run Tests on a CSV/TSV file, Darwin Core Archive or Data Package"
+    )
+    run.add_argument(
+        "input",
+        help="CSV or TSV file with Darwin Core terms as headers, a Darwin Core Archive (zip or "
+        "directory with meta.xml), or a Data Package (datapackage.json, directory or zip)",
+    )
+    run.add_argument(
+        "--table",
+        metavar="NAME",
+        help="grain table of an archive or package (default: occurrences)",
+    )
+    run.add_argument(
+        "--view",
+        metavar="FILE",
+        help="dataset view (YAML) joining related tables to the grain table",
+    )
+    run.add_argument(
+        "--auto-view",
+        action="store_true",
+        help="join every table related to the grain table, mapping all their terms",
+    )
+    run.add_argument(
+        "--join-policy",
+        action="append",
+        default=[],
+        metavar="[TABLE=]POLICY",
+        help="with --auto-view, what to do when a record has several rows in a joined table: "
+        + ", ".join(p.value for p in JoinPolicy)
+        + " (default first); repeatable",
+    )
+    run.add_argument("--save-view", metavar="FILE", help="write the dataset view used as YAML")
     run.add_argument(
         "--tests",
         action="append",
@@ -441,7 +585,33 @@ def main(
     )
     cases = commands.add_parser("use-cases", help="list the Use Cases and their Policy sizes")
     cases.add_argument("--definitions", action="append", default=[], metavar="FILE")
+    inspect = commands.add_parser(
+        "inspect", help="list the tables, row types and relationships of an archive or package"
+    )
+    inspect.add_argument("input")
+    inspect.add_argument(
+        "--counts", action="store_true", help="also count related rows per record (reads the data)"
+    )
+    suggest = commands.add_parser(
+        "suggest-view", help="suggest a dataset view for an archive or package, as YAML"
+    )
+    suggest.add_argument("input")
+    suggest.add_argument("--table", metavar="NAME", help="grain table (default: occurrences)")
+    suggest.add_argument("--terms", metavar="T1,T2", help="map only these terms (default: all)")
+    suggest.add_argument(
+        "--join-policy",
+        action="append",
+        default=[],
+        metavar="[TABLE=]POLICY",
+        help="policy for joined tables with several rows per record (default: error, so the "
+        "view must be edited before use on such data); repeatable",
+    )
+    suggest.add_argument("-o", "--output", metavar="FILE", help="write the view here, not stdout")
     args = parser.parse_args(argv)
+    if args.command == "inspect":
+        return _inspect(args)
+    if args.command == "suggest-view":
+        return _suggest_view(args)
     if args.command == "use-cases":
         return _use_cases(args)
     if args.command == "run":

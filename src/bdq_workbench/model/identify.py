@@ -29,5 +29,8 @@ def describe_record(record: Record) -> str:
     if not label:
         label = f"record {record.number}"
     if record.source is not None:
-        label += f" ({record.source.file}, line {record.source.line})"
+        label += f" ({record.source.file}, line {record.source.line}"
+        if record.related is not None:
+            label += f"; {record.related.file}, line {record.related.line}"
+        label += ")"
     return label

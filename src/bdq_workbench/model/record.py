@@ -19,12 +19,28 @@ class SourceRef:
 
 
 @dataclass(frozen=True)
+class SourceCell:
+    """Where one value of a relational view came from: a table row and its column."""
+
+    table: str
+    source: SourceRef
+    column: str
+
+
+@dataclass(frozen=True)
 class Record:
-    """One record. ``number`` is its 1-based position in the input."""
+    """One record. ``number`` is its 1-based position in the input.
+
+    In a relational view ``source`` is the grain row, ``origins`` names the rows that
+    supplied the terms of the joined tables, and ``related`` is the joined row an
+    ``EXPAND`` record was made for.
+    """
 
     number: int
     values: Mapping[str, str | None]
     source: SourceRef | None = None
+    origins: Mapping[str, tuple[SourceCell, ...]] = field(default_factory=dict, compare=False)
+    related: SourceRef | None = None
 
     def get(self, term: str) -> str | None:
         return self.values.get(term)
@@ -37,6 +53,8 @@ class Dataset:
     name: str
     terms: tuple[str, ...]
     _open: Callable[[], Iterator[Record]] = field(repr=False)
+    relational: bool = False
+    notes: tuple[str, ...] = ()
 
     def records(self) -> Iterator[Record]:
         return self._open()
@@ -51,6 +69,6 @@ class Dataset:
             return (r for r in self.records() if all(f.matches(r.values) for f in filters))
 
         return (
-            Dataset(self.name, self.terms, open_filtered),
+            Dataset(self.name, self.terms, open_filtered, self.relational, self.notes),
             FilterSummary(total, kept, filters, unknown),
         )
