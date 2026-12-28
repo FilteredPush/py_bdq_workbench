@@ -3,8 +3,8 @@
 Output order depends only on record order and Test order.
 """
 
-from collections.abc import Iterator, Sequence
-from dataclasses import dataclass
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from dataclasses import dataclass, replace
 from enum import Enum
 from typing import Any
 
@@ -12,6 +12,15 @@ from bdq_qc.ffdq import DQResponse, Registry
 
 from ..model import Dataset, SourceRef
 from .binding import Binding, Unable
+from .phases import (
+    AMENDED_STATUSES,
+    AMENDMENT,
+    POST_AMENDMENT,
+    PRE_AMENDMENT,
+    Change,
+    apply_proposal,
+    order_amendments,
+)
 
 UNABLE_TO_RUN = "UNABLE_TO_RUN"
 
@@ -29,6 +38,7 @@ class RecordResponse:
     status: str
     result: Any
     comment: str
+    phase: str = PRE_AMENDMENT
 
 
 def _plain(value: Any) -> Any:
@@ -38,7 +48,11 @@ def _plain(value: Any) -> Any:
 
 
 def to_record_response(
-    binding: Binding, number: int, source: SourceRef | None, response: Any
+    binding: Binding,
+    number: int,
+    source: SourceRef | None,
+    response: Any,
+    phase: str = PRE_AMENDMENT,
 ) -> RecordResponse:
     assert isinstance(response, DQResponse)
     info = binding.info
@@ -52,27 +66,106 @@ def to_record_response(
         _plain(response.status),
         _plain(response.result),
         response.comment,
+        phase,
     )
 
 
-def execute(
-    dataset: Dataset, items: Sequence[Binding | Unable], registry: Registry
-) -> Iterator[RecordResponse]:
-    """Run the items on each record, record by record, in the given order."""
-    for record in dataset.records():
+@dataclass(frozen=True)
+class RecordResult:
+    """Everything that happened to one record: its Responses by phase and its final values."""
+
+    record: int
+    initial: Mapping[str, str | None]
+    final: Mapping[str, str | None]
+    responses: tuple[RecordResponse, ...]
+    changes: tuple[Change, ...]
+
+
+def _unable(item: Unable, number: int, source: SourceRef | None, phase: str) -> RecordResponse:
+    return RecordResponse(
+        number,
+        source,
+        item.label,
+        item.guid,
+        item.version,
+        item.kind,
+        UNABLE_TO_RUN,
+        None,
+        item.reason,
+        phase,
+    )
+
+
+def _is_amendment(item: Binding | Unable) -> bool:
+    kind = item.info.kind if isinstance(item, Binding) else item.kind
+    return kind == "Amendment"
+
+
+def process_record(
+    number: int,
+    source: SourceRef | None,
+    values: Mapping[str, str | None],
+    checks: Sequence[Binding | Unable],
+    amendments: Sequence[Binding | Unable],
+    registry: Registry,
+) -> RecordResult:
+    """One record through the phases. With no Amendments there is a single phase."""
+
+    def run(
+        items: Sequence[Binding | Unable], data: Mapping[str, str | None], phase: str
+    ) -> Iterator[RecordResponse]:
         for item in items:
             if isinstance(item, Unable):
-                yield RecordResponse(
-                    record.number,
-                    record.source,
-                    item.label,
-                    item.guid,
-                    item.version,
-                    item.kind,
-                    UNABLE_TO_RUN,
-                    None,
-                    item.reason,
-                )
-                continue
-            response = registry.run_test(item.info.guid, record.values, item.parameters)
-            yield to_record_response(item, record.number, record.source, response)
+                yield _unable(item, number, source, phase)
+            else:
+                response = registry.run_test(item.info.guid, data, item.parameters)
+                yield to_record_response(item, number, source, response, phase)
+
+    pre = list(run(checks, values, PRE_AMENDMENT))
+    if not amendments:
+        return RecordResult(number, values, values, tuple(pre), ())
+    working: dict[str, str | None] = dict(values)
+    changed_by: dict[str, tuple[str, str]] = {}
+    changes: list[Change] = []
+    amended: list[RecordResponse] = []
+    for response in run(amendments, working, AMENDMENT):
+        amended.append(response)
+        if response.status in AMENDED_STATUSES and isinstance(response.result, dict):
+            changes.extend(
+                apply_proposal(number, response.label, response.result, working, changed_by)
+            )
+    touched = any(c.applied for c in changes)
+    if touched:
+        post = list(run(checks, working, POST_AMENDMENT))
+    else:  # nothing changed, so the PRE Responses stand
+        post = [replace(r, phase=POST_AMENDMENT) for r in pre]
+    return RecordResult(number, values, working, tuple(pre + amended + post), tuple(changes))
+
+
+def split_items(
+    items: Sequence[Binding | Unable],
+) -> tuple[list[Binding | Unable], list[Binding | Unable], list[str]]:
+    """Validations and Issues in the given order, Amendments in dependency order, and cycles."""
+    checks = [i for i in items if not _is_amendment(i)]
+    amendments = [i for i in items if _is_amendment(i)]
+    runnable = [a for a in amendments if isinstance(a, Binding)]
+    ordered, cycle = order_amendments(runnable)
+    unable = [a for a in amendments if isinstance(a, Unable)]
+    return checks, [*ordered, *unable], cycle
+
+
+def execute(
+    dataset: Dataset,
+    items: Sequence[Binding | Unable],
+    registry: Registry,
+    on_result: Callable[[RecordResult], None] | None = None,
+) -> Iterator[RecordResponse]:
+    """Run the items on each record, record by record; yield the Responses in order."""
+    checks, amendments, _ = split_items(items)
+    for record in dataset.records():
+        result = process_record(
+            record.number, record.source, record.values, checks, amendments, registry
+        )
+        if on_result:
+            on_result(result)
+        yield from result.responses

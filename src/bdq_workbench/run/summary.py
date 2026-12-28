@@ -5,7 +5,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 
 from .binding import Binding, Unable
-from .execute import RecordResponse
+from .execute import RecordResponse, RecordResult
 
 
 @dataclass
@@ -17,6 +17,10 @@ class RunSummary:
     unable: tuple[Unable, ...] = ()
     by_test: dict[str, Counter[str]] = field(default_factory=dict)
     external: Counter[str] = field(default_factory=Counter)
+    post: dict[str, Counter[str]] = field(default_factory=dict)
+    amended_records: int = 0
+    changes_applied: int = 0
+    conflicts: int = 0
 
     def text(self) -> str:
         lines = [
@@ -30,7 +34,17 @@ class RunSummary:
             counts = self.by_test.get(binding.label, Counter())
             shown = ", ".join(f"{k}={v}" for k, v in sorted(counts.items())) or "no responses"
             lines.append(f"{binding.label} [{binding.status.value}]: {shown}")
+            after = self.post.get(binding.label)
+            if after is not None and after != counts:
+                shown_after = ", ".join(f"{k}={v}" for k, v in sorted(after.items()))
+                lines.append(f"    after amendment: {shown_after}")
             lines.extend(f"    note: {note}" for note in binding.diagnostics())
+        if self.post or self.changes_applied or self.conflicts:
+            lines += [
+                "",
+                f"Amendments: {self.changes_applied} changes applied in {self.amended_records} "
+                f"records; {self.conflicts} conflicting proposals not applied",
+            ]
         if self.unable:
             lines += ["", f"Tests that could not run ({len(self.unable)}), UNABLE_TO_RUN:"]
             lines += [f"  {u.label}: {u.reason}" for u in self.unable]
@@ -39,10 +53,19 @@ class RunSummary:
             lines += [f"  {label}: {n} records" for label, n in sorted(self.external.items())]
         return "\n".join(lines) + "\n"
 
+    def add_result(self, result: "RecordResult") -> None:
+        applied = [c for c in result.changes if c.applied]
+        self.amended_records += 1 if applied else 0
+        self.changes_applied += len(applied)
+        self.conflicts += len(result.changes) - len(applied)
+
     def add(self, response: RecordResponse) -> None:
         self.records = max(self.records, response.record)
         self.responses += 1
         key = response.result if isinstance(response.result, str) else response.status
+        if response.phase == "POST_AMENDMENT":
+            self.post.setdefault(response.label, Counter())[key] += 1
+            return
         self.by_test.setdefault(response.label, Counter())[key] += 1
         if response.status == "EXTERNAL_PREREQUISITES_NOT_MET":
             self.external[response.label] += 1

@@ -390,6 +390,19 @@ each pinned to a `py_bdq_qc` release.
   no Parameter values, so Parameters come from `--param` or the defaults. New:
   `use-cases`, `run --use-case --definitions --preflight`. Not yet compared
   against a Java run; do that in W12.
+- **W4 (2026-12-28): done, WB-C machinery in place.** `run.phases` and the
+  executor: per record, PRE_AMENDMENT (Validations, Issues on the original
+  values), AMENDMENT (one Amendment at a time, dependency ordered, each seeing
+  the earlier ones' changes on a working copy), POST_AMENDMENT (Validations and
+  Issues again; reused unchanged when no Amendment changed the record).
+  Ordering: B precedes A when B's Acted Upon terms are read by A and not the
+  reverse; symmetric pairs keep the plan order; longer cycles warn. A later
+  proposal that disagrees with an earlier change to the same term is a
+  `Change(applied=False)`, never silently chosen. Outputs: `phase` on every
+  Response, `--changes` JSONL, `--amended-csv`, and a summary with after-
+  amendment counts. Tested with fake Amendments; the WB-C release fixture run
+  needs the `py_bdq_qc` domain releases (the installed library has only the
+  vocabulary Amendments).
 
 ## 6. Cross-project agreements
 
