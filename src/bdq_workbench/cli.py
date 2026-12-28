@@ -7,11 +7,9 @@ from collections.abc import Iterable, Mapping, Sequence
 from contextlib import ExitStack
 from dataclasses import asdict
 from datetime import datetime, timezone
-from importlib import metadata
 from pathlib import Path
 from typing import Any
 
-from bdq_qc.baseline import BDQ_BASELINE
 from bdq_qc.ffdq import (
     ConfigurationError,
     Context,
@@ -25,9 +23,18 @@ from bdq_qc.providers import replay_context, standard_context
 
 from . import __version__
 from .ingest import read_delimited
-from .model import RecordFilter
+from .model import RecordFilter, scan_markers
 from .policy import PlannedTest, TestPlan, TestStatus, build_plan, load_definitions
 from .report import ReportInfo, render_markdown, render_text
+from .reporting import (
+    XlsxUnavailable,
+    build_provenance,
+    render_html,
+    render_jsonld,
+    render_turtle,
+    write_xlsx,
+    xlsx_available,
+)
 from .run import (
     AmendedCsv,
     Binding,
@@ -166,19 +173,6 @@ def _preflight(
     return "\n".join(lines) + "\n"
 
 
-def _provenance(started: str) -> dict[str, str]:
-    try:
-        qc = metadata.version("py-bdq-qc")
-    except metadata.PackageNotFoundError:
-        qc = "unknown"
-    return {
-        "Generated": started,
-        "py_bdq_workbench": __version__,
-        "py_bdq_qc": qc,
-        "BDQ baseline": f"{BDQ_BASELINE['repository']} {BDQ_BASELINE['commit']}",
-    }
-
-
 def _use_cases(args: argparse.Namespace) -> int:
     definitions = load_definitions([Path(f) for f in args.definitions])
     for use_case in definitions.use_cases:
@@ -198,6 +192,12 @@ def _run(
         context = _context(args.replay, args.live, provider_options)
     except (ConfigurationError, ValueError) as error:
         print(f"bdq-workbench: {error}", file=sys.stderr)
+        return 2
+    if args.xlsx and not xlsx_available():
+        print(
+            "bdq-workbench: --xlsx needs openpyxl: pip install 'py-bdq-workbench[xlsx]'",
+            file=sys.stderr,
+        )
         return 2
     registry = registry.bind(context)
     resolver = TermResolver()
@@ -222,6 +222,7 @@ def _run(
         print(f"filters kept {filtered.kept} of {filtered.total} records", file=sys.stderr)
         for term in filtered.unknown_terms:
             print(f"warning: filter term {term} is not in the data", file=sys.stderr)
+    markers = scan_markers(dataset)
     items, chosen = _plan_items(registry, plan, labels, dataset.terms, parameters, measures)
     try:
         registry.check_providers(context, [i.info.guid for i in items if isinstance(i, Binding)])
@@ -242,7 +243,7 @@ def _run(
     collected: dict[str, list[SourcedResponse]] = {}
     bindings = tuple(i for i in items if isinstance(i, Binding))
     unable = tuple(i for i in items if isinstance(i, Unable))
-    summary = RunSummary(dataset.name, bindings=bindings, unable=unable)
+    summary = RunSummary(dataset.name, bindings=bindings, unable=unable, markers=markers)
 
     _, amendments, cycle = split_items(items)
     if cycle:
@@ -300,18 +301,51 @@ def _run(
         with open(args.measures, "w", encoding="utf-8", newline="\n") as out:
             for measure in summary.measures:
                 out.write(json.dumps(asdict(measure), ensure_ascii=False) + "\n")
-    if args.report:
+    if args.report or args.rdf or args.xlsx:
         info = ReportInfo(
             use_case=plan.use_case.name if plan else None,
+            use_case_iri=plan.use_case.iri if plan else None,
+            use_case_label=plan.use_case.label if plan else None,
             policies=[(p.kind, len(p.test_guids)) for p in plan.policies] if plan else (),
             filters=args.filter,
             parameters=parameters,
             warnings=warnings,
             measure_phase=phase.lower().replace("_", "-") if specs else None,
-            provenance=_provenance(started),
+            provenance=build_provenance(
+                started,
+                Path(args.input),
+                replay=args.replay,
+                live=args.live,
+                measure_phase=phase if specs else None,
+            ),
         )
-        render = render_text if args.report.endswith(".txt") else render_markdown
-        Path(args.report).write_text(render(summary, info), encoding="utf-8")
+        if args.report:
+            suffix = Path(args.report).suffix.lower()
+            render = (
+                render_text
+                if suffix == ".txt"
+                else render_html
+                if suffix in (".html", ".htm")
+                else render_markdown
+            )
+            Path(args.report).write_text(render(summary, info), encoding="utf-8", newline="\n")
+        if args.rdf:
+            jsonld = Path(args.rdf).suffix.lower() in (".jsonld", ".json")
+            rdf = render_jsonld(summary, info) if jsonld else render_turtle(summary, info)
+            Path(args.rdf).write_text(rdf, encoding="utf-8", newline="\n")
+        if args.xlsx:
+            try:
+                write_xlsx(
+                    Path(args.xlsx),
+                    summary,
+                    info,
+                    responses=Path(args.output),
+                    dataset=dataset,
+                    amended_csv=Path(args.amended_csv) if args.amended_csv else None,
+                )
+            except XlsxUnavailable as error:
+                print(f"bdq-workbench: {error}", file=sys.stderr)
+                return 2
     text = summary.text()
     if args.summary:
         Path(args.summary).write_text(text, encoding="utf-8")
@@ -361,8 +395,19 @@ def main(
         choices=["PRE_AMENDMENT", "POST_AMENDMENT"],
         help="which Responses Measures aggregate (default: post when Amendments run)",
     )
-    run.add_argument("--report", help="human-readable report: Markdown, or plain text if .txt")
-    run.add_argument("--report-date", help="date text for the report instead of the current time")
+    run.add_argument(
+        "--report",
+        help="human-readable report: Markdown, plain text if .txt, HTML with charts if .html",
+    )
+    run.add_argument(
+        "--rdf", help="RDF of the run, Use Case, Tests and Measures: Turtle, or JSON-LD if .jsonld"
+    )
+    run.add_argument("--xlsx", help="XLSX workbook (needs the xlsx extra)")
+    run.add_argument(
+        "--report-date",
+        help="date text for the reports instead of the current time; with it, reports are "
+        "reproducible byte for byte",
+    )
     run.add_argument("--summary", help="also write the text summary to this file")
     run.add_argument(
         "--param",

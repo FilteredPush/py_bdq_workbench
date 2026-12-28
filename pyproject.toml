@@ -25,8 +25,16 @@ requires-python = ">=3.10"
 dependencies = ["py-bdq-qc>=0.1.0", "rdflib>=7.6.0,<8", "pyyaml>=6,<7"]
 
 [project.optional-dependencies]
+xlsx = ["openpyxl>=3.1,<4"]
 test = ["pytest>=9.2.0,<10"]
-dev = ["py-bdq-workbench[test]", "ruff>=0.17,<1", "mypy>=2,<3", "types-PyYAML", "build>=1.2"]
+dev = [
+    "py-bdq-workbench[test,xlsx]",
+    "ruff>=0.17,<1",
+    "mypy>=2,<3",
+    "types-PyYAML",
+    "types-openpyxl",
+    "build>=1.2",
+]
 
 [project.urls]
 Homepage = "https://github.com/FilteredPush/py_bdq_workbench"
