@@ -63,6 +63,26 @@ def generate(path: Path, count: int, varied: float, seed: int = 1) -> None:
             writer.writerow([record[c] for c in columns])
 
 
+def selection() -> str:
+    """The SingleRecord Tests the recorded vocabularies cover, and the Measures over them.
+
+    Tests the library gains later that need other providers are left out, so the
+    benchmark keeps measuring the same workload.
+    """
+    from bdq_qc.ffdq import discover, multirecord_measures
+
+    registry = discover()
+    infos = [registry.info(label) for label in registry.labels()]
+    labels = [
+        i.label
+        for i in infos
+        if i.resource_type == "SingleRecord" and set(i.providers) <= {"gbif-vocabularies"}
+    ]
+    guids = {i.guid for i in infos if i.label in labels}
+    measures = [m.label for m in multirecord_measures() if m.aggregated_guid in guids]
+    return ",".join([*labels, *measures])
+
+
 def run(data: Path, extra: list[str]) -> dict[str, object]:
     command = [
         sys.executable,
@@ -71,7 +91,7 @@ def run(data: Path, extra: list[str]) -> dict[str, object]:
         "run",
         str(data),
         "--tests",
-        "all",
+        selection(),
         "--replay",
         f"gbif-vocabularies={FIXTURE}",
         "-o",

@@ -30,7 +30,7 @@ from collections.abc import Mapping, Sequence
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
-from bdq_qc.ffdq import discover, parse_response_list
+from bdq_qc.ffdq import discover, multirecord_measures, parse_response_list
 from bdq_qc.runner import main as bdq_run
 
 from bdq_workbench.cli import main as workbench
@@ -61,11 +61,31 @@ def read_rows(path: Path) -> list[dict[str, str]]:
         return list(csv.DictReader(handle))
 
 
+REPLAYED = {"gbif-vocabularies"}  # the providers the pinned fixture answers
+
+
 def implemented_labels() -> list[str]:
+    """SingleRecord Tests whose providers the pinned fixture covers.
+
+    Tests added to the library later that need other providers are left out, so a
+    growing library does not break runs that replay only the pinned fixture.
+    """
     registry = discover()
     return sorted(
-        label for label in registry.labels() if registry.info(label).resource_type == "SingleRecord"
+        label
+        for label in registry.labels()
+        if registry.info(label).resource_type == "SingleRecord"
+        and set(registry.info(label).providers) <= REPLAYED
     )
+
+
+def replayed_selection() -> str:
+    """The ``--tests`` value for what ``all`` selects, restricted to ``implemented_labels``."""
+    registry = discover()
+    labels = implemented_labels()
+    guids = {registry.info(label).guid for label in labels}
+    measures = [m.label for m in multirecord_measures() if m.aggregated_guid in guids]
+    return ",".join([*labels, *measures])
 
 
 def run_bdq_run(

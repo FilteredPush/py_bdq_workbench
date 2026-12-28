@@ -21,7 +21,7 @@ from bdq_workbench.cli import main
 from bdq_workbench.ingest import read_delimited
 from bdq_workbench.run import bind_test, execute
 from bdq_workbench.terms import TermResolver
-from conformance import EXTRACT, FIXTURE, read_rows
+from conformance import EXTRACT, FIXTURE, read_rows, replayed_selection
 from test_real_measures import write_dataset
 
 REPLAY = f"gbif-vocabularies={FIXTURE}"
@@ -47,7 +47,16 @@ def run_all(
         out = tmp_path / name
         out.mkdir()
         paths = {o: out / f"x{o.strip('-')}.out" for o in OUTPUTS}
-        argv = ["run", str(data), "--tests", "all", "--replay", REPLAY, "--report-date", "d"]
+        argv = [
+            "run",
+            str(data),
+            "--tests",
+            replayed_selection(),
+            "--replay",
+            REPLAY,
+            "--report-date",
+            "d",
+        ]
         for option, path in paths.items():
             argv += [option, str(path)]
         assert main([*argv, *extra]) == 0, name
