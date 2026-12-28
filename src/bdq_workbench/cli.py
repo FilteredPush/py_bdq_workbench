@@ -355,9 +355,10 @@ def main(
         type=int,
         default=1,
         metavar="N",
-        help="worker processes running Tests (default 1), each with its own provider "
-        "context and caches; for CPU-bound Tests, where threads share one interpreter lock. "
-        "The output does not depend on it. Not combined with --workers",
+        help="worker processes running Tests (default 1), for CPU-bound Tests, where threads "
+        "share one interpreter lock; Tests that consult a provider stay in this process, with "
+        "its one cache and request spacing. The output does not depend on it. "
+        "Not combined with --workers",
     )
     run.add_argument(
         "--start-method",
@@ -442,15 +443,16 @@ def main(
         default=[],
         metavar="NAME=FILE",
         help="development only: answer provider NAME from a recorded file, strictly and with no "
-        "network fallback; repeatable",
+        "network fallback; repeatable. Normal runs need no provider flags: each Test chooses "
+        "its own source authority",
     )
     run.add_argument(
         "--live",
         action="append",
         default=[],
         metavar="NAME",
-        help="use only the named cached live provider(s) (default: all standard providers; "
-        "no network until a Test needs one); repeatable",
+        help="development only: bind only the named cached live provider(s) as a strict context "
+        "(without it each Test resolves its own live provider on first use); repeatable",
     )
     params = commands.add_parser(
         "parameters", help="list the Parameters Tests declare; read and write parameter files"

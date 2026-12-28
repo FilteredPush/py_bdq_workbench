@@ -39,14 +39,27 @@ negatives. Dataset caches are ephemeral per context/process, not persistent
 cross-run authority snapshots. Do not add a production response-recording mode
 or replayable dataset-run artifact.
 
-`py_bdq_qc` will expose an explicit standard-context factory for its known
-cached live providers, and public metadata naming the providers each Test
-requires. The workbench chooses and binds that context; discovery and context
-construction perform no network I/O. Normal `bdq-workbench run` uses the
-cached-live context. `--replay` is confined to development validation and is
-not an arbitrary-dataset evaluation mode. Preflight must diagnose missing
-providers before execution, without a traceback or an apparently successful
-partial run.
+Source-authority selection is internal to each Test (maintainer, 2026-12-28;
+py_bdq_qc #43/PR #44; workbench #29). A Test takes its authority from its own
+`bdqval:sourceAuthority` Parameter, or its default for that Parameter, and the
+library resolves that Test's cached live provider lazily, once per process, with
+no network at import, discovery or binding. No caller, the workbench and GUI
+included, chooses, configures or binds authorities, and a normal run needs no
+provider flag or option. *Source authority* (a Parameter value, chosen inside the
+Test) is separate from *transport* (how requests are made: live HTTP, or a
+recording in development). `--replay NAME=FILE`, `--replay-dir` and `--live NAME`
+are strict development overrides: they bind a context, which then supplies exactly
+its providers, with no fallback to the network. Preflight (`Registry.check_providers`)
+flags only a provider the library has no client for (or, under an override, one
+the bound context lacks), in one line and exit status 2, never a traceback.
+`unconfigured` is not a normal outcome.
+
+Process pool: a provider, its cache and its request spacing (ChecklistBank
+one request a second, Getty ten a second) are process-local. The workbench
+therefore runs Tests that consult a provider on threads in the main process
+(one cache, one throttle, however many `--processes`); worker processes run only
+Tests that consult none (and, under `--replay`, everything), so N processes never
+multiply the request rate or repeat a lookup.
 
 Decisions of the maintainer (2026-12-28): a GUI is wanted; a process pool is
 wanted for 1.0; all features of the Java `bdq_workbench` are to be provided;
@@ -362,13 +375,13 @@ display in CI.
 `bdq-workbench run --dataset FILE --usecase IRI|--policy IRI|--tests FILE`
 with options for filters, view file, parameters file, workers, dedup, lanes,
 retries, output directory, formats, and provider configuration. Normal
-arbitrary-dataset evaluation binds the standard cached-live context by default;
-response caching is required behavior. `--replay NAME=FILE` remains
-development-only validation tooling, using the same strict fixture format as
-`bdq-run`, and is not an offline arbitrary-dataset evaluation mode. `--live
-NAME` selects explicit live providers when composing development validation
-cases. A `--dry-run`/`--preflight` mode stops after binding and provider checks
-and prints the diagnostics (the CLI form of the Java preflight grid).
+arbitrary-dataset evaluation binds nothing: each Test resolves its own source
+authority and cached live provider (see Provider policy); response caching is
+required behavior. `--replay NAME=FILE` remains development-only validation
+tooling, using the same strict fixture format as `bdq-run`, and is not an
+offline arbitrary-dataset evaluation mode. `--live NAME` is a development
+override that binds only the named providers. A `--dry-run`/`--preflight` mode
+stops after binding and provider checks and prints the diagnostics (the CLI form of the Java preflight grid).
 Configuration comes from a YAML file, overridden by the environment, overridden
 by flags; the effective configuration is written to the run's provenance.
 Entry-point discovery of installed implementation packages through the
@@ -559,6 +572,7 @@ with ephemeral response caches for arbitrary-dataset evaluation).
   (guide §7.1, §7.2) in 1.0?
 - **Q3.** (GUI built, W11; unverified on macOS and Windows) Is a tkinter GUI acceptable on the platforms users have (macOS,
   Windows, Linux), or should a local web interface be considered later?
+- **W11b (2026-12-28): authority alignment (issue #29, PR #30; py_bdq_qc #43/PR #44).** `build_context` returns the library's unbound context (`ObservingContext`, which only wraps the library's `default_provider` for the `ServiceWatch` failure signal) when no `--replay`, `--live` or provider option is given; `--replay`/`--live`/options still build a strict bound context. Preflight is unchanged in mechanism and now flags only authorities the library lacks (message says which case). Process pool: with `--processes N` the `RoutedExecutor` keeps network-lane units on threads in the main process and sends CPU-lane units to the workers, so the provider cache and CoL spacing are single, not N. Offline tests use `default_providers_override(transport=...)`. The workbench's `name_worms.json` fixture was refreshed to the library's Step 16a copy (conformance had drifted: 0 differences again). Provenance line of reports now reads "each Test's own source authority". The earlier W5a, W9 entries below describe the superseded default binding and per-worker providers.
 - **W5a (2026-12-28): done; WB-B stays open.** `run` binds `standard_context()` (cached live, no network at construction) by default; `--live NAME` restricts it to named providers, an unknown name being a configuration error. `Registry.check_providers` runs on the selected Tests before anything is read or written (also for `--preflight`), so a missing provider ends in one `bdq-workbench: ...` line and exit status 2, never a traceback. `--replay NAME=FILE` is development-only: strict (`replay_context`), no network fallback, and unreadable fixtures are clean errors; the workbench owns `tests/fixtures/gbif_vocabularies.json` (the six GBIF vocabularies the TG2 validation data needs, copied from `py_bdq_qc`). An exception escaping a Test, or a non-Response return, becomes an `ERROR` Response (no result, the exception in the comment) for that record and Test; the run continues, the summary and report list the Tests concerned, and Measures do not see those records. `main(..., provider_options=...)` passes options such as a fake `transport` to `standard_context` for tests. The four W5 tests that registered fakes for Measures the library now implements were rebuilt on a registry holding only the Validation. WB-B stays open until W5b.
 
 - **W5b (2026-12-28): done; WB-B met.** `evaluate_measures` calls `Registry.run_measure` with `SourcedResponse(test_guid, response, record_id=<record number>)` envelopes, so the library validates the source Test and rejects duplicate records; a `ResponseCollectionError` becomes an `ERROR` result for that Measure (a binding defect, not a scientific result). Machinery fix: `--tests all` added all 144 Measures, 116 of them for Tests the library does not implement (vacuous results and 116 warnings); it now adds only Measures whose aggregated Test is implemented (28 with the 25 Tests current at W5b; a snapshot, the number grows with the library). Tests (`tests/test_real_measures.py`) run the real Measures on every row of the pinned extract `tests/fixtures/tg2_validation_extract.csv` (TG2 validation rows of the implemented Tests, one record per row, mixed Tests; widened in W6b) with strict replay of `gbif_vocabularies.json`; each count or QA result equals the value computed from the per-record Responses in the output (all nonempty, one input per record, post-amendment). Conformance (`tests/conformance.py`, also a script: `python tests/conformance.py [CSV]`, default the reference CSV in the `bdq` checkout, test skipped if absent) runs `bdq-run` (`-l` per Test, strict replay) and the workbench (one dataset per Test and Parameter setting, `--param`) over the same rows and compares by `dataID` and Label the normalized `(status, result)`: no result is the empty string, AMENDED and FILLED_IN results are canonical JSON with sorted keys, everything else the string; comments (not written by `bdq-run`), order, phase and provenance are not compared. Result at W5b: 190 of 190 equal on the extract and on the full reference CSV (a snapshot), and equal to the CSV's expected values. Two runs produce byte-identical Responses and Measures. No library defects were found; observed library behavior (not changed here): a Measure over an empty set returns COMPLETE or 0 (the pending TG2 decision), and the lenient QA rule treats `INTERNAL_PREREQUISITES_NOT_MET` as acceptable. Scope of WB-B at W5b: the 25 Tests then implemented and their 28 Measures; Measures of unimplemented Tests report `UNABLE_TO_RUN` only when their Validation is selected and unable, and otherwise follow the library's empty-set result with a warning.

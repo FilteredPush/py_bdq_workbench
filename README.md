@@ -24,14 +24,16 @@ bdq-workbench run occurrences.csv --tests VALIDATION_SEX_STANDARD \
     --param bdqval:sourceAuthority=...
 ```
 
-Providers: with no provider flags the Tests that consult an authority (for example
-GBIF vocabularies) use the library's cached live providers; nothing is fetched until a
-Test needs it. Before running, the workbench checks that every selected Test's provider
-is available and otherwise stops with a one-line error (exit status 2). `--live NAME`
-restricts the context to the named providers. `--replay NAME=FILE` is for development
-validation only: it answers from a recorded fixture (for example
-`tests/fixtures/gbif_vocabularies.json`), strictly, with no network fallback; it is not
-an offline mode for datasets.
+Source authorities: each Test chooses its own from its `bdqval:sourceAuthority`
+Parameter (or the default for that Parameter), and asks the live service itself;
+caching is built in and nothing is fetched until a Test needs it. No provider flags or
+configuration are needed, and a bare run does not report `unconfigured` rows. Before
+running, the workbench checks that the library has a client for every authority the
+selected Tests consult and otherwise stops with a one-line error (exit status 2).
+`--replay NAME=FILE` and `--live NAME` are development overrides that bind a strict
+context (replay answers from a recorded fixture, for example
+`tests/fixtures/gbif_vocabularies.json`, with no network fallback; neither is an offline
+mode for datasets).
 
 A Test that raises on a record gets an `ERROR` Response for that record (the exception
 in the comment) and the run continues; the summary and report list such Tests.
@@ -93,9 +95,10 @@ Tests that wait on a service, not for pure-Python ones. `python scripts/benchmar
 prints the speedups (it is not run by CI).
 
 `--processes N` runs the Tests on N worker processes instead (not combined with
-`--workers`). Each worker builds its own provider context and registry from the
-`--replay` / `--live` options, so nothing live is pickled and provider caches are per
-process and last for the run; units of work are plain data (Test GUID, Parameters,
+`--workers`). Each worker builds its own registry (from the `--replay` / `--live` options, if any), so
+nothing live is pickled. Tests that consult a provider run on threads in the main
+process, so there is one provider cache and one request spacing (ChecklistBank allows
+one request a second) however many processes; the workers run the others; units of work are plain data (Test GUID, Parameters,
 declared values). With replayed or offline providers (`--replay` without `--live`) the
 workers also run the counting Measures and render the output lines, in chunks of 500
 records; the main process reads the records, writes the chunks in input order and merges
