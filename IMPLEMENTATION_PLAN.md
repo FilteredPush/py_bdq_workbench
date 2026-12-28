@@ -1,7 +1,7 @@
 # py_bdq_workbench implementation plan
 
 Status: active, revised 2026-12-28 after integration review. W0-W5 machinery is
-implemented. Next are W5a (provider and execution hardening) and W5b (real
+implemented, as is W5a (provider and execution hardening). Next is W5b (real
 MultiRecord Measure and conformance integration); WB-B remains open until W5b
 passes. W6 follows those integration gates.
 Repository: https://github.com/FilteredPush/py_bdq_workbench (distribution
@@ -413,7 +413,7 @@ for one PR each.
 | W3 | Policy resolution: Use Case and Policy RDF, Parameters, unresolved Tests with `UNABLE_TO_RUN` responses, `--preflight`. | Selects the same Test set as the Java workbench for each Use Case |
 | W4 | Phases and Amendment application: working copy, ordering, conflicts, PRE and POST, initial versus final values. | **WB-C** (deterministic single-worker run over a domain's fixtures, per `py_bdq_qc` release) |
 | W5 | MultiRecord input assembly machinery (Use Case/Policy selection, QA/QC aggregation of typed Responses through the library's Measure registrations); the plain-text and Markdown human-readable report. | Machinery tested with fake Measures; **WB-B pending** real registrations and W5b |
-| W5a | Provider and execution hardening: cached-live standard context for arbitrary datasets, public provider-requirements preflight, clean configuration failures, escaping-exception isolation, workbench-owned targeted development fixtures. | No-flags crash regression passes; cached-live and strict development replay behavior verified without real network |
+| W5a (implemented) | Provider and execution hardening: cached-live standard context for arbitrary datasets, public provider-requirements preflight, clean configuration failures, escaping-exception isolation, workbench-owned targeted development fixtures. | No-flags crash regression passes; cached-live and strict development replay behavior verified without real network |
 | W5b | Real MultiRecord integration after `py_bdq_qc` Step 18; cross-tool conformance comparison for all currently implemented SingleRecord Tests using identical development fixtures; deterministic output checks. | **WB-B met** only with real Measures producing correct nonempty results and matching normalized `bdq-run` responses |
 | W6 | Remaining reports: RDF, XLSX, HTML with charts; synthetic-data markers; provenance footer. | Reports reproducible byte for byte from a run summary |
 | W7 | DwC-A and Data Package ingest, relational views and join policies; view suggestion. | **WB-D** (real-world relational input with cached-live authorities; ingest unit tests offline) |
@@ -542,3 +542,4 @@ with ephemeral response caches for arbitrary-dataset evaluation).
   (guide §7.1, §7.2) in 1.0?
 - **Q3.** Is a tkinter GUI acceptable on the platforms users have (macOS,
   Windows, Linux), or should a local web interface be considered later?
+- **W5a (2026-12-28): done; WB-B stays open.** `run` binds `standard_context()` (cached live, no network at construction) by default; `--live NAME` restricts it to named providers, an unknown name being a configuration error. `Registry.check_providers` runs on the selected Tests before anything is read or written (also for `--preflight`), so a missing provider ends in one `bdq-workbench: ...` line and exit status 2, never a traceback. `--replay NAME=FILE` is development-only: strict (`replay_context`), no network fallback, and unreadable fixtures are clean errors; the workbench owns `tests/fixtures/gbif_vocabularies.json` (the six GBIF vocabularies the TG2 validation data needs, copied from `py_bdq_qc`). An exception escaping a Test, or a non-Response return, becomes an `ERROR` Response (no result, the exception in the comment) for that record and Test; the run continues, the summary and report list the Tests concerned, and Measures do not see those records. `main(..., provider_options=...)` passes options such as a fake `transport` to `standard_context` for tests. The four W5 tests that registered fakes for Measures the library now implements were rebuilt on a registry holding only the Validation. WB-B stays open until W5b.
