@@ -1,0 +1,44 @@
+{
+ "authority": "irmng",
+ "dataset": "irmng",
+ "entries": [
+  {
+   "request": {
+    "method": "GET",
+    "params": [],
+    "url": "https://www.irmng.org/rest/AphiaRecordByIRMNG_ID/1361721"
+   },
+   "response": {
+    "body": "{\"IRMNG_ID\":1361721,\"url\":\"https:\\/\\/www.irmng.org\\/aphia.php?p=taxdetails&id=1361721\",\"scientificname\":\"Graphis\",\"authority\":\"Adanson, 1763\",\"status\":\"accepted\",\"unacceptreason\":null,\"taxonRankID\":180,\"rank\":\"Genus\",\"valid_IRMNG_ID\":1361721,\"valid_name\":\"Graphis\",\"valid_authority\":\"Adanson, 1763\",\"parentNameUsageID\":107574,\"originalNameUsageID\":null,\"kingdom\":\"Fungi\",\"phylum\":\"Ascomycota\",\"class\":\"Lecanoromycetes\",\"order\":\"Graphidales\",\"family\":\"Graphidaceae\",\"genus\":\"Graphis\",\"citation\":\"IRMNG (2026). Graphis Adanson, 1763. Accessed at: https:\\/\\/www.irmng.org\\/aphia.php?p=taxdetails&id=1361721 on 2026-12-28\",\"lsid\":\"urn:lsid:irmng.org:taxname:1361721\",\"isMarine\":0,\"isBrackish\":0,\"isFreshwater\":null,\"isTerrestrial\":null,\"isExtinct\":0,\"match_type\":\"exact\",\"modified\":\"2011-12-31T23:00:00Z\"}",
+    "status": 200
+   }
+  },
+  {
+   "request": {
+    "method": "GET",
+    "params": [
+     [
+      "like",
+      "false"
+     ],
+     [
+      "marine_only",
+      "false"
+     ],
+     [
+      "offset",
+      "1"
+     ]
+    ],
+    "url": "https://www.irmng.org/rest/AphiaRecordsByName/Graphis"
+   },
+   "response": {
+    "body": "[{\"IRMNG_ID\":1361721,\"url\":\"https:\\/\\/www.irmng.org\\/aphia.php?p=taxdetails&id=1361721\",\"scientificname\":\"Graphis\",\"authority\":\"Adanson, 1763\",\"status\":\"accepted\",\"unacceptreason\":null,\"taxonRankID\":180,\"rank\":\"Genus\",\"valid_IRMNG_ID\":1361721,\"valid_name\":\"Graphis\",\"valid_authority\":\"Adanson, 1763\",\"parentNameUsageID\":107574,\"originalNameUsageID\":null,\"kingdom\":\"Fungi\",\"phylum\":\"Ascomycota\",\"class\":\"Lecanoromycetes\",\"order\":\"Graphidales\",\"family\":\"Graphidaceae\",\"genus\":\"Graphis\",\"citation\":\"IRMNG (2026). Graphis Adanson, 1763. Accessed at: https:\\/\\/www.irmng.org\\/aphia.php?p=taxdetails&id=1361721 on 2026-12-28\",\"lsid\":\"urn:lsid:irmng.org:taxname:1361721\",\"isMarine\":0,\"isBrackish\":0,\"isFreshwater\":null,\"isTerrestrial\":null,\"isExtinct\":0,\"match_type\":\"exact\",\"modified\":\"2011-12-31T23:00:00Z\"},{\"IRMNG_ID\":1361722,\"url\":\"https:\\/\\/www.irmng.org\\/aphia.php?p=taxdetails&id=1361722\",\"scientificname\":\"Graphis\",\"authority\":\"Jeffreys, 1867\",\"status\":\"accepted\",\"unacceptreason\":null,\"taxonRankID\":180,\"rank\":\"Genus\",\"valid_IRMNG_ID\":1361722,\"valid_name\":\"Graphis\",\"valid_authority\":\"Jeffreys, 1867\",\"parentNameUsageID\":115556,\"originalNameUsageID\":null,\"kingdom\":\"Animalia\",\"phylum\":\"Mollusca\",\"class\":\"Gastropoda\",\"order\":\"Heterostropha\",\"family\":\"Cimidae\",\"genus\":\"Graphis\",\"citation\":\"IRMNG (2026). Graphis Jeffreys, 1867. Accessed at: https:\\/\\/www.irmng.org\\/aphia.php?p=taxdetails&id=1361722 on 2026-12-28\",\"lsid\":\"urn:lsid:irmng.org:taxname:1361722\",\"isMarine\":1,\"isBrackish\":null,\"isFreshwater\":null,\"isTerrestrial\":null,\"isExtinct\":0,\"match_type\":\"exact\",\"modified\":\"2024-04-07T19:40:06.200Z\"}]",
+    "status": 200
+   }
+  }
+ ],
+ "format": "bdq-qc-fixture",
+ "recorded_on": "2026-12-28",
+ "version": 1
+}
