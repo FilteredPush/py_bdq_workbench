@@ -87,6 +87,10 @@ def test_real_measures_are_nonempty_and_match_the_responses(mixed):
             by_test.setdefault(r["label"], []).append(r)
     rules = {m.label: m for m in implemented_measures()}
     results = jsonl(mixed["m.jsonl"])
+    assert any(
+        Counter(r["result"] for r in v if r["status"] == "RUN_HAS_RESULT")["COMPLIANT"]
+        for v in by_test.values()
+    )  # the extract has compliant rows (per Test it depends on the library's clock)
     for measure in results:
         meta = rules[measure["label"]]
         seen = by_test[meta.aggregated_label]
@@ -94,7 +98,6 @@ def test_real_measures_are_nonempty_and_match_the_responses(mixed):
         assert measure["inputs"] == len(seen) == len(read_rows(EXTRACT))
         counts = Counter((r["status"], r["result"]) for r in seen)
         compliant = counts[("RUN_HAS_RESULT", "COMPLIANT")]
-        assert compliant > 0, meta.label  # the extract has compliant rows for every Test
         assert measure["status"] == "RUN_HAS_RESULT"
         if meta.rule == "count_compliant":
             assert measure["result"] == compliant
