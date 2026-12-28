@@ -23,6 +23,7 @@ from .phases import (
 )
 
 UNABLE_TO_RUN = "UNABLE_TO_RUN"
+ERROR = "ERROR"  # a Test raised or returned a non-Response; the run goes on
 
 
 @dataclass(frozen=True)
@@ -98,6 +99,15 @@ def _unable(item: Unable, number: int, source: SourceRef | None, phase: str) -> 
     )
 
 
+def _error(
+    binding: Binding, number: int, source: SourceRef | None, phase: str, why: str
+) -> RecordResponse:
+    info = binding.info
+    return RecordResponse(
+        number, source, info.label, info.guid, info.version, info.kind, ERROR, None, why, phase
+    )
+
+
 def _is_amendment(item: Binding | Unable) -> bool:
     kind = item.info.kind if isinstance(item, Binding) else item.kind
     return kind == "Amendment"
@@ -120,8 +130,15 @@ def process_record(
             if isinstance(item, Unable):
                 yield _unable(item, number, source, phase)
             else:
-                response = registry.run_test(item.info.guid, data, item.parameters)
-                yield to_record_response(item, number, source, response, phase)
+                try:
+                    response = registry.run_test(item.info.guid, data, item.parameters)
+                    if not isinstance(response, DQResponse):
+                        raise TypeError(f"returned {type(response).__name__}, not a DQResponse")
+                except Exception as error:  # a Test must not abort the run
+                    why = f"{type(error).__name__}: {error}"
+                    yield _error(item, number, source, phase, why)
+                else:
+                    yield to_record_response(item, number, source, response, phase)
 
     pre = list(run(checks, values, PRE_AMENDMENT))
     if not amendments:

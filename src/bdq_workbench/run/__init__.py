@@ -2,7 +2,7 @@
 
 from .amended import AmendedCsv
 from .binding import Binding, BindingStatus, Unable, bind_test, parse_parameters
-from .execute import UNABLE_TO_RUN, RecordResponse, RecordResult, execute, split_items
+from .execute import ERROR, UNABLE_TO_RUN, RecordResponse, RecordResult, execute, split_items
 from .measures import (
     MeasureResult,
     MeasureSpec,
@@ -27,6 +27,7 @@ __all__ = [
     "RecordResult",
     "split_items",
     "write_changes",
+    "ERROR",
     "UNABLE_TO_RUN",
     "Unable",
     "Binding",

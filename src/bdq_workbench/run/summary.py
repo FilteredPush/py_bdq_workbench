@@ -18,6 +18,7 @@ class RunSummary:
     unable: tuple[Unable, ...] = ()
     by_test: dict[str, Counter[str]] = field(default_factory=dict)
     external: Counter[str] = field(default_factory=Counter)
+    errors: Counter[str] = field(default_factory=Counter)
     post: dict[str, Counter[str]] = field(default_factory=dict)
     amended_records: int = 0
     changes_applied: int = 0
@@ -60,6 +61,9 @@ class RunSummary:
         if self.external:
             lines += ["", "Tests with external prerequisites not met (check providers/network):"]
             lines += [f"  {label}: {n} records" for label, n in sorted(self.external.items())]
+        if self.errors:
+            lines += ["", "Tests that raised an error (ERROR Responses; see the comment):"]
+            lines += [f"  {label}: {n} records" for label, n in sorted(self.errors.items())]
         return "\n".join(lines) + "\n"
 
     def add_result(self, result: "RecordResult") -> None:
@@ -78,6 +82,8 @@ class RunSummary:
         self.by_test.setdefault(response.label, Counter())[key] += 1
         if response.status == "EXTERNAL_PREREQUISITES_NOT_MET":
             self.external[response.label] += 1
+        elif response.status == "ERROR":
+            self.errors[response.label] += 1
 
 
 def summarize(
