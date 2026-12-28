@@ -2,7 +2,8 @@
 
 The rule for each Measure (count, completeness, empty-set behavior) is the
 library's. The workbench only selects the Responses of the aggregated Test, in
-one phase, and passes them as typed ``DQResponse`` objects, never as strings.
+one phase, and passes them as typed ``SourcedResponse`` envelopes (the Test's GUID and
+the record number) through ``Registry.run_measure``, never as strings.
 """
 
 from collections.abc import Mapping, Sequence
@@ -10,11 +11,17 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Any
 
-from bdq_qc.ffdq import DQResponse, Registry, multirecord_measures
+from bdq_qc.ffdq import (
+    DQResponse,
+    Registry,
+    ResponseCollectionError,
+    SourcedResponse,
+    multirecord_measures,
+)
 
 from ..policy import PlannedTest
 from .binding import Binding, Unable
-from .execute import UNABLE_TO_RUN, _plain
+from .execute import ERROR, UNABLE_TO_RUN, _plain
 
 
 class MeasureState(str, Enum):
@@ -102,7 +109,7 @@ def needed_guids(specs: Sequence[MeasureSpec]) -> set[str]:
 
 def evaluate_measures(
     specs: Sequence[MeasureSpec],
-    collected: Mapping[str, Sequence[DQResponse[Any]]],
+    collected: Mapping[str, Sequence[SourcedResponse]],
     registry: Registry,
     phase: str,
 ) -> list[MeasureResult]:
@@ -129,10 +136,24 @@ def evaluate_measures(
                 )
             )
             continue
-        info = registry.info(spec.guid)
-        argument = next(a for a in info.arguments if a.aggregates)
         responses = list(collected.get(spec.aggregated_guid, ()))
-        response = registry.lookup(spec.guid)(**{argument.name: responses})
+        try:
+            response = registry.run_measure(spec.guid, responses)
+        except ResponseCollectionError as error:  # a binding defect, never a scientific result
+            results.append(
+                MeasureResult(
+                    spec.label,
+                    spec.guid,
+                    spec.version,
+                    spec.aggregated_label,
+                    phase,
+                    len(responses),
+                    ERROR,
+                    None,
+                    f"{type(error).__name__}: {error}",
+                )
+            )
+            continue
         assert isinstance(response, DQResponse)
         results.append(
             MeasureResult(
