@@ -257,7 +257,7 @@ def test_xlsx_row_cap_is_noted(tmp_path):
 
 
 def test_xlsx_without_openpyxl_is_a_clean_error(tmp_path, monkeypatch, capsys):
-    monkeypatch.setattr("bdq_workbench.cli.xlsx_available", lambda: False)
+    monkeypatch.setattr("bdq_workbench.app.workbench.xlsx_available", lambda: False)
     data = write_data(tmp_path, "country\nPeru\n")
     argv = ["run", str(data), "--tests", FAKES, "--xlsx", str(tmp_path / "x.xlsx")]
     assert main(argv, registry=REG) == 2
