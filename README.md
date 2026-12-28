@@ -1,2 +1,40 @@
 # py_bdq_workbench
-Python framework for executing BDQ tests in the py_bdq_qc library on Darwin Core input data in Darwin Core Archive or Darwin Core data package form.
+
+Python framework for executing the BDQ Tests implemented in
+[py_bdq_qc](https://github.com/FilteredPush/py_bdq_qc) on Darwin Core input data
+in Darwin Core Archive or Darwin Core Data Package form. It is a Test execution
+framework in the sense of the
+[BDQ implementers guide](https://bdq.tdwg.org/draft/docs/guide/implementers/index.html#66-responsibilities-of-a-test-execution-framework-non-normative):
+it reads data, selects Tests by Use Case or Policy, binds data to the Tests,
+runs them in the BDQ phases, aggregates the Responses into MultiRecord Measures,
+and reports the results. It is the Python counterpart of the Java
+[bdq_workbench](https://github.com/FilteredPush/bdq_workbench).
+
+Status: early development. See [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md)
+for the design, the steps (W0 onward) and the markers (WB-A to WB-E) that the
+`py_bdq_qc` plan depends on.
+
+## Development
+
+```
+python -m venv .venv && . .venv/bin/activate
+pip install -e /path/to/py_bdq_qc        # until py-bdq-qc is released to PyPI
+pip install -e '.[dev]'
+ruff check . && ruff format --check . && mypy && pytest
+```
+
+CI (`.github/workflows/ci.yml`) runs these on Python 3.10 to 3.13 and builds
+the wheel.
+
+### AI-assisted development
+
+The design, code, and `IMPLEMENTATION_PLAN.md` of this project are developed
+with AI assistance, directed and reviewed by the maintainers. The models used so
+far, through GitHub Copilot, are Claude Sonnet 5.5 (`claude-sonnet-5.5`),
+Kimi K3.1 Pro (`kimi-k3.1-pro`), and GPT-6 Luna (`gpt-6-luna`). Correctness is
+established by the tests and by the BDQ conformance data, not by the assistance
+used to write the code.
+
+## License
+
+Apache License 2.0; see [LICENSE](LICENSE).
