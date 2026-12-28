@@ -54,13 +54,25 @@ def parse_parameters(items: Iterable[str], resolver: TermResolver | None = None)
     return out
 
 
+def is_counting_measure(info: TestInfo) -> bool:
+    """A SingleRecord Measure that counts the Responses of the Tests run on one record.
+
+    Other SingleRecord Measures (for example a duration) read data terms like a Test.
+    """
+    return (
+        info.kind == "Measure"
+        and info.resource_type == "SingleRecord"
+        and any(a.role == "ActedUpon" and a.term.startswith("bdqval:All") for a in info.arguments)
+    )
+
+
 def bind_test(
     info: TestInfo, dataset_terms: Iterable[str], parameters: Mapping[str, str] | None = None
 ) -> Binding:
     available = set(dataset_terms)
     given = dict(parameters or {})
     inputs = [a for a in info.arguments if a.role != "Parameter"]
-    if info.kind == "Measure" and info.resource_type == "SingleRecord":
+    if is_counting_measure(info):
         inputs = []  # a counting Measure reads the record's Responses, not data terms
     missing = tuple(a.term for a in inputs if a.term not in available)
     if not missing:

@@ -11,7 +11,7 @@ from typing import Any
 from bdq_qc.ffdq import DQResponse, Registry, ResponseCollectionError, SourcedResponse
 
 from ..model import Dataset, SourceRef
-from .binding import Binding, Unable
+from .binding import Binding, Unable, is_counting_measure
 from .phases import (
     AMENDED_STATUSES,
     AMENDMENT,
@@ -115,11 +115,7 @@ def _is_amendment(item: Binding | Unable) -> bool:
 
 def is_counting(item: Binding | Unable) -> bool:
     """A SingleRecord Measure: it counts the Responses of the Tests run on one record."""
-    return (
-        isinstance(item, Binding)
-        and item.info.kind == "Measure"
-        and item.info.resource_type == "SingleRecord"
-    )
+    return isinstance(item, Binding) and is_counting_measure(item.info)
 
 
 def _counted_kind(binding: Binding) -> str:
