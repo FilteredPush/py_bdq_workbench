@@ -95,25 +95,34 @@ def test_cli_use_case_run_reports_unable_to_run(tmp_path, capsys):
     assert "could not run" in capsys.readouterr().out
 
 
+def _use_case_with_unable_measures():
+    # Derived from the registry, so it follows the library as it implements more Tests.
+    for use_case in DEFS.use_cases:
+        plan = build_plan(DEFS, use_case, REG)
+        unimplemented = {t.guid for t in plan.with_status(TestStatus.UNIMPLEMENTED)}
+        multirecord = {t.guid for t in plan.with_status(TestStatus.MULTIRECORD)}
+        unable = [
+            m.label
+            for m in multirecord_measures()
+            if m.guid in multirecord and m.aggregated_guid in unimplemented
+        ]
+        if unable:
+            return use_case.name, unable
+    return None
+
+
 def test_cli_preflight_does_not_write(tmp_path, capsys):
+    found = _use_case_with_unable_measures()
+    if found is None:
+        pytest.skip("the library implements every Test of every Use Case")
+    name, unable = found
     data = tmp_path / "d.csv"
     data.write_text("basisOfRecord\nA\n", encoding="utf-8")
     out = tmp_path / "o.jsonl"
-    assert (
-        main(["run", str(data), "--use-case", "Alien-Species", "--preflight", "-o", str(out)]) == 0
-    )
+    assert main(["run", str(data), "--use-case", name, "--preflight", "-o", str(out)]) == 0
     assert not out.exists()
     text = capsys.readouterr().out
     assert "VALIDATION_BASISOFRECORD_NOTEMPTY: BOUND" in text
-    plan = build_plan(DEFS, DEFS.find_use_case("Alien-Species"), REG)
-    unimplemented = {t.guid for t in plan.with_status(TestStatus.UNIMPLEMENTED)}
-    unable = [
-        m.label
-        for m in multirecord_measures()
-        if m.guid in {t.guid for t in plan.with_status(TestStatus.MULTIRECORD)}
-        and m.aggregated_guid in unimplemented
-    ]
-    assert unable  # the Use Case still names Tests the library does not implement
     assert all(f"{label}: VALIDATION_UNABLE" in text for label in unable)
 
 

@@ -1,0 +1,465 @@
+{
+ "authority": "getty-tgn",
+ "dataset": "getty-tgn",
+ "entries": [
+  {
+   "request": {
+    "method": "GET",
+    "params": [
+     [
+      "name",
+      "\"Florida\""
+     ],
+     [
+      "nationid",
+      ""
+     ],
+     [
+      "placetypeid",
+      "81100"
+     ]
+    ],
+    "url": "http://vocabsservices.getty.edu/TGNService.asmx/TGNGetTermMatch"
+   },
+   "response": {
+    "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n<Vocabulary xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:noNamespaceSchemaLocation=\"http://vocabsservices.getty.edu/Schemas/TGN/TGNGetTermMatch.xsd\">\r\n  <Count>3</Count>\r\n  <Subject>\r\n    <Preferred_Term termid=\"1002617818\">Florida (municipality)</Preferred_Term>\r\n    <Preferred_Parent>Florida (municipality) [7871876], Puerto Rico (unincorporated territory) [7004643], North and Central America (continent) [1000001], World (facet) [7029392]</Preferred_Parent>\r\n    <Subject_ID>7871876</Subject_ID>\r\n  </Subject>\r\n  <Subject>\r\n    <Preferred_Term termid=\"364\">Florida (state)</Preferred_Term>\r\n    <Preferred_Parent>Florida (state) [7007240], United States (nation) [7012149], North and Central America (continent) [1000001], World (facet) [7029392]</Preferred_Parent>\r\n    <Subject_ID>7007240</Subject_ID>\r\n    <Term termid=\"1005793721\">Fl\u00f3rida</Term>\r\n    <Term termid=\"1005793756\">Fl\u00f2rida</Term>\r\n    <Term termid=\"1005793764\">Fl\u00f3r\u00edd\u1ea1</Term>\r\n    <Term termid=\"1005793779\">Fl\u00f3r\u00edda</Term>\r\n  </Subject>\r\n  <Subject>\r\n    <Preferred_Term termid=\"732\">Florida (department)</Preferred_Term>\r\n    <Preferred_Parent>Florida (department) [1000611], Uruguay (nation) [1000058], South America (continent) [1000002], World (facet) [7029392]</Preferred_Parent>\r\n    <Subject_ID>1000611</Subject_ID>\r\n  </Subject>\r\n</Vocabulary>",
+    "status": 200
+   }
+  },
+  {
+   "request": {
+    "method": "GET",
+    "params": [
+     [
+      "name",
+      "\"Moscow Oblast\""
+     ],
+     [
+      "nationid",
+      ""
+     ],
+     [
+      "placetypeid",
+      "81100"
+     ]
+    ],
+    "url": "http://vocabsservices.getty.edu/TGNService.asmx/TGNGetTermMatch"
+   },
+   "response": {
+    "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n<Vocabulary xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:noNamespaceSchemaLocation=\"http://vocabsservices.getty.edu/Schemas/TGN/TGNGetTermMatch.xsd\">\r\n  <Count>1</Count>\r\n  <Subject>\r\n    <Preferred_Term termid=\"338439\">Moskovskaya Oblast' (oblast)</Preferred_Term>\r\n    <Preferred_Parent>Moscow Oblast (oblast) [7011573], Russia (nation) [7002435], Asia (continent) [1000004], World (facet) [7029392]</Preferred_Parent>\r\n    <Subject_ID>7011573</Subject_ID>\r\n    <Term termid=\"142848\">Moscow Oblast</Term>\r\n  </Subject>\r\n</Vocabulary>",
+    "status": 200
+   }
+  },
+  {
+   "request": {
+    "method": "GET",
+    "params": [
+     [
+      "name",
+      "\"Rio Negro\""
+     ],
+     [
+      "nationid",
+      ""
+     ],
+     [
+      "placetypeid",
+      "81100"
+     ]
+    ],
+    "url": "http://vocabsservices.getty.edu/TGNService.asmx/TGNGetTermMatch"
+   },
+   "response": {
+    "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n<Vocabulary xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:noNamespaceSchemaLocation=\"http://vocabsservices.getty.edu/Schemas/TGN/TGNGetTermMatch.xsd\">\r\n  <Count>2</Count>\r\n  <Subject>\r\n    <Preferred_Term termid=\"1639\">R\u00edo Negro (province)</Preferred_Term>\r\n    <Preferred_Parent>R\u00edo Negro (province) [7006348], Argentina (nation) [7006477], South America (continent) [1000002], World (facet) [7029392]</Preferred_Parent>\r\n    <Subject_ID>7006348</Subject_ID>\r\n    <Term termid=\"1005789331\">Rio Negro</Term>\r\n  </Subject>\r\n  <Subject>\r\n    <Preferred_Term termid=\"312098\">R\u00edo Negro (department)</Preferred_Term>\r\n    <Preferred_Parent>R\u00edo Negro department (department) [7002642], Uruguay (nation) [1000058], South America (continent) [1000002], World (facet) [7029392]</Preferred_Parent>\r\n    <Subject_ID>7002642</Subject_ID>\r\n    <Term termid=\"1005711842\">Rio Negro</Term>\r\n  </Subject>\r\n</Vocabulary>",
+    "status": 200
+   }
+  },
+  {
+   "request": {
+    "method": "GET",
+    "params": [
+     [
+      "name",
+      "\"Tasmania\""
+     ],
+     [
+      "nationid",
+      ""
+     ],
+     [
+      "placetypeid",
+      "81100"
+     ]
+    ],
+    "url": "http://vocabsservices.getty.edu/TGNService.asmx/TGNGetTermMatch"
+   },
+   "response": {
+    "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n<Vocabulary xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:noNamespaceSchemaLocation=\"http://vocabsservices.getty.edu/Schemas/TGN/TGNGetTermMatch.xsd\">\r\n  <Count>1</Count>\r\n  <Subject>\r\n    <Preferred_Term termid=\"2133\">Tasmania (state)</Preferred_Term>\r\n    <Preferred_Parent>State of Tasmania (state) [7001992], Australia (nation) [7000490], Oceania (continent) [1000006], World (facet) [7029392]</Preferred_Parent>\r\n    <Subject_ID>7001992</Subject_ID>\r\n    <Term termid=\"1005750108\">Tasm\u00e2nia</Term>\r\n  </Subject>\r\n</Vocabulary>",
+    "status": 200
+   }
+  },
+  {
+   "request": {
+    "method": "GET",
+    "params": [
+     [
+      "name",
+      "\"Taswegian\""
+     ],
+     [
+      "nationid",
+      ""
+     ],
+     [
+      "placetypeid",
+      "81100"
+     ]
+    ],
+    "url": "http://vocabsservices.getty.edu/TGNService.asmx/TGNGetTermMatch"
+   },
+   "response": {
+    "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n<Vocabulary xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:noNamespaceSchemaLocation=\"http://vocabsservices.getty.edu/Schemas/TGN/TGNGetTermMatch.xsd\">\r\n  <Count>0</Count>\r\n</Vocabulary>",
+    "status": 200
+   }
+  },
+  {
+   "request": {
+    "method": "GET",
+    "params": [
+     [
+      "name",
+      "\"Victoria\""
+     ],
+     [
+      "nationid",
+      ""
+     ],
+     [
+      "placetypeid",
+      "81100"
+     ]
+    ],
+    "url": "http://vocabsservices.getty.edu/TGNService.asmx/TGNGetTermMatch"
+   },
+   "response": {
+    "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n<Vocabulary xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:noNamespaceSchemaLocation=\"http://vocabsservices.getty.edu/Schemas/TGN/TGNGetTermMatch.xsd\">\r\n  <Count>3</Count>\r\n  <Subject>\r\n    <Preferred_Term termid=\"1002201469\">Rabat (locality)</Preferred_Term>\r\n    <Preferred_Parent>Rabat (locality) [7594225], Malta (nation) [7005729], Europe (continent) [1000003], World (facet) [7029392]</Preferred_Parent>\r\n    <Subject_ID>7594225</Subject_ID>\r\n    <Term termid=\"1005814896\">Victoria</Term>\r\n  </Subject>\r\n  <Subject>\r\n    <Preferred_Term termid=\"326709\">Victoria (former administrative division)</Preferred_Term>\r\n    <Preferred_Parent>Victoria (former administrative division) [7017787], Trinidad and Tobago (nation) [7004787], North and Central America (continent) [1000001], World (facet) [7029392]</Preferred_Parent>\r\n    <Subject_ID>7017787</Subject_ID>\r\n  </Subject>\r\n  <Subject>\r\n    <Preferred_Term termid=\"2140\">Victoria (state)</Preferred_Term>\r\n    <Preferred_Parent>Victoria (state) [7006238], Australia (nation) [7000490], Oceania (continent) [1000006], World (facet) [7029392]</Preferred_Parent>\r\n    <Subject_ID>7006238</Subject_ID>\r\n  </Subject>\r\n</Vocabulary>",
+    "status": 200
+   }
+  },
+  {
+   "request": {
+    "method": "GET",
+    "params": [
+     [
+      "name",
+      "\"WA\""
+     ],
+     [
+      "nationid",
+      ""
+     ],
+     [
+      "placetypeid",
+      "81100"
+     ]
+    ],
+    "url": "http://vocabsservices.getty.edu/TGNService.asmx/TGNGetTermMatch"
+   },
+   "response": {
+    "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n<Vocabulary xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:noNamespaceSchemaLocation=\"http://vocabsservices.getty.edu/Schemas/TGN/TGNGetTermMatch.xsd\">\r\n  <Count>2</Count>\r\n  <Subject>\r\n    <Preferred_Term termid=\"3902\">Damaraland (general region)</Preferred_Term>\r\n    <Preferred_Parent>Damaraland (general region) [1003731], Otjozondjupa (region (administrative division)) [7030594], Namibia (nation) [1000198], Africa (continent) [7001242], World (facet) [7029392]</Preferred_Parent>\r\n    <Subject_ID>1003731</Subject_ID>\r\n    <Term termid=\"1005703707\">WA</Term>\r\n  </Subject>\r\n  <Subject>\r\n    <Preferred_Term termid=\"401\">Washington (state)</Preferred_Term>\r\n    <Preferred_Parent>Washington (state) [7007920], United States (nation) [7012149], North and Central America (continent) [1000001], World (facet) [7029392]</Preferred_Parent>\r\n    <Subject_ID>7007920</Subject_ID>\r\n    <Term termid=\"322001\">WA</Term>\r\n  </Subject>\r\n</Vocabulary>",
+    "status": 200
+   }
+  },
+  {
+   "request": {
+    "method": "GET",
+    "params": [
+     [
+      "name",
+      "\"xxxx\""
+     ],
+     [
+      "nationid",
+      ""
+     ],
+     [
+      "placetypeid",
+      "81100"
+     ]
+    ],
+    "url": "http://vocabsservices.getty.edu/TGNService.asmx/TGNGetTermMatch"
+   },
+   "response": {
+    "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n<Vocabulary xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:noNamespaceSchemaLocation=\"http://vocabsservices.getty.edu/Schemas/TGN/TGNGetTermMatch.xsd\">\r\n  <Count>0</Count>\r\n</Vocabulary>",
+    "status": 200
+   }
+  },
+  {
+   "request": {
+    "method": "GET",
+    "params": [
+     [
+      "name",
+      "Argentina"
+     ],
+     [
+      "nationid",
+      ""
+     ],
+     [
+      "placetypeid",
+      "81011"
+     ]
+    ],
+    "url": "http://vocabsservices.getty.edu/TGNService.asmx/TGNGetTermMatch"
+   },
+   "response": {
+    "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n<Vocabulary xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:noNamespaceSchemaLocation=\"http://vocabsservices.getty.edu/Schemas/TGN/TGNGetTermMatch.xsd\">\r\n  <Count>1</Count>\r\n  <Subject>\r\n    <Preferred_Term termid=\"53\">Argentina (nation)</Preferred_Term>\r\n    <Preferred_Parent>Argentina (nation) [7006477], South America (continent) [1000002], World (facet) [7029392]</Preferred_Parent>\r\n    <Subject_ID>7006477</Subject_ID>\r\n    <Term termid=\"1005789544\">\u00c1 C\u0103n \u0110\u00ecnh (Argentina)</Term>\r\n    <Term termid=\"1005789421\">Argent\u00edna</Term>\r\n    <Term termid=\"1005789478\">Argent\u012bna</Term>\r\n    <Term termid=\"1005789434\">Argentin-a</Term>\r\n    <Term termid=\"1005789484\">Ar\u0121entina</Term>\r\n    <Term termid=\"1005789566\">Argentina nutome</Term>\r\n    <Term termid=\"1005789514\">Arxentina - Argentina</Term>\r\n    <Term termid=\"1005789567\">i-Argentina</Term>\r\n    <Term termid=\"1005789419\">La Argentina</Term>\r\n    <Term termid=\"184477\">Rep\u00fablica Argentina</Term>\r\n  </Subject>\r\n</Vocabulary>",
+    "status": 200
+   }
+  },
+  {
+   "request": {
+    "method": "GET",
+    "params": [
+     [
+      "name",
+      "Australia"
+     ],
+     [
+      "nationid",
+      ""
+     ],
+     [
+      "placetypeid",
+      "81011"
+     ]
+    ],
+    "url": "http://vocabsservices.getty.edu/TGNService.asmx/TGNGetTermMatch"
+   },
+   "response": {
+    "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n<Vocabulary xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:noNamespaceSchemaLocation=\"http://vocabsservices.getty.edu/Schemas/TGN/TGNGetTermMatch.xsd\">\r\n  <Count>1</Count>\r\n  <Subject>\r\n    <Preferred_Term termid=\"321\">Australia (nation)</Preferred_Term>\r\n    <Preferred_Parent>Australia (nation) [7000490], Oceania (continent) [1000006], World (facet) [7029392]</Preferred_Parent>\r\n    <Subject_ID>7000490</Subject_ID>\r\n    <Term termid=\"1005747530\">Austr\u00e0lia</Term>\r\n    <Term termid=\"329760\">Austr\u00e1lia</Term>\r\n    <Term termid=\"1002615787\">Australia, Commonwealth of</Term>\r\n    <Term termid=\"1005747655\">Australia nutome</Term>\r\n    <Term termid=\"1005747656\">Australia (\u00dac)</Term>\r\n    <Term termid=\"181519\">Commonwealth of Australia</Term>\r\n    <Term termid=\"1005747653\">i-Australia</Term>\r\n    <Term termid=\"1001214431\">Mancomunidad de Australia</Term>\r\n  </Subject>\r\n</Vocabulary>",
+    "status": 200
+   }
+  },
+  {
+   "request": {
+    "method": "GET",
+    "params": [
+     [
+      "name",
+      "Eswatini"
+     ],
+     [
+      "nationid",
+      ""
+     ],
+     [
+      "placetypeid",
+      "81011"
+     ]
+    ],
+    "url": "http://vocabsservices.getty.edu/TGNService.asmx/TGNGetTermMatch"
+   },
+   "response": {
+    "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n<Vocabulary xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:noNamespaceSchemaLocation=\"http://vocabsservices.getty.edu/Schemas/TGN/TGNGetTermMatch.xsd\">\r\n  <Count>1</Count>\r\n  <Subject>\r\n    <Preferred_Term termid=\"1005693519\">Eswatini (nation)</Preferred_Term>\r\n    <Preferred_Parent>Swaziland (nation) [7001725], Africa (continent) [7001242], World (facet) [7029392]</Preferred_Parent>\r\n    <Subject_ID>7001725</Subject_ID>\r\n    <Term termid=\"1001214789\">eSwatini</Term>\r\n    <Term termid=\"1005693518\">Kingdom of Eswatini</Term>\r\n    <Term termid=\"1005819342\">Regatul eSwatini</Term>\r\n    <Term termid=\"1005819337\">Reino de eSwatini</Term>\r\n  </Subject>\r\n</Vocabulary>",
+    "status": 200
+   }
+  },
+  {
+   "request": {
+    "method": "GET",
+    "params": [
+     [
+      "name",
+      "Fred"
+     ],
+     [
+      "nationid",
+      ""
+     ],
+     [
+      "placetypeid",
+      "81011"
+     ]
+    ],
+    "url": "http://vocabsservices.getty.edu/TGNService.asmx/TGNGetTermMatch"
+   },
+   "response": {
+    "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n<Vocabulary xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:noNamespaceSchemaLocation=\"http://vocabsservices.getty.edu/Schemas/TGN/TGNGetTermMatch.xsd\">\r\n  <Count>0</Count>\r\n</Vocabulary>",
+    "status": 200
+   }
+  },
+  {
+   "request": {
+    "method": "GET",
+    "params": [
+     [
+      "name",
+      "High Seas"
+     ],
+     [
+      "nationid",
+      ""
+     ],
+     [
+      "placetypeid",
+      "81011"
+     ]
+    ],
+    "url": "http://vocabsservices.getty.edu/TGNService.asmx/TGNGetTermMatch"
+   },
+   "response": {
+    "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n<Vocabulary xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:noNamespaceSchemaLocation=\"http://vocabsservices.getty.edu/Schemas/TGN/TGNGetTermMatch.xsd\">\r\n  <Count>0</Count>\r\n</Vocabulary>",
+    "status": 200
+   }
+  },
+  {
+   "request": {
+    "method": "GET",
+    "params": [
+     [
+      "name",
+      "M\u00e9xico"
+     ],
+     [
+      "nationid",
+      ""
+     ],
+     [
+      "placetypeid",
+      "81011"
+     ]
+    ],
+    "url": "http://vocabsservices.getty.edu/TGNService.asmx/TGNGetTermMatch"
+   },
+   "response": {
+    "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n<Vocabulary xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:noNamespaceSchemaLocation=\"http://vocabsservices.getty.edu/Schemas/TGN/TGNGetTermMatch.xsd\">\r\n  <Count>1</Count>\r\n  <Subject>\r\n    <Preferred_Term termid=\"36\">M\u00e9xico (nation)</Preferred_Term>\r\n    <Preferred_Parent>Mexico (nation) [7005560], North and Central America (continent) [1000001], World (facet) [7029392]</Preferred_Parent>\r\n    <Subject_ID>7005560</Subject_ID>\r\n    <Term termid=\"1005791279\">i-Mexico</Term>\r\n    <Term termid=\"35\">Mexico</Term>\r\n  </Subject>\r\n</Vocabulary>",
+    "status": 200
+   }
+  },
+  {
+   "request": {
+    "method": "GET",
+    "params": [
+     [
+      "name",
+      "Slovakia"
+     ],
+     [
+      "nationid",
+      ""
+     ],
+     [
+      "placetypeid",
+      "81011"
+     ]
+    ],
+    "url": "http://vocabsservices.getty.edu/TGNService.asmx/TGNGetTermMatch"
+   },
+   "response": {
+    "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n<Vocabulary xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:noNamespaceSchemaLocation=\"http://vocabsservices.getty.edu/Schemas/TGN/TGNGetTermMatch.xsd\">\r\n  <Count>1</Count>\r\n  <Subject>\r\n    <Preferred_Term termid=\"314826\">Slovensko (nation)</Preferred_Term>\r\n    <Preferred_Parent>Slovakia (nation) [7011765], Europe (continent) [1000003], World (facet) [7029392]</Preferred_Parent>\r\n    <Subject_ID>7011765</Subject_ID>\r\n    <Term termid=\"1005771023\">i-Slovakia</Term>\r\n    <Term termid=\"314825\">Slovakia</Term>\r\n    <Term termid=\"1005770955\">Sl\u00f3vak\u00eda</Term>\r\n    <Term termid=\"1005771000\">Slov\u00e1kia</Term>\r\n    <Term termid=\"1005770974\">Slovakia (Den slovakiske republikk)</Term>\r\n    <Term termid=\"1005771007\">Slovakia nutome</Term>\r\n    <Term termid=\"1005771003\">Xl\u00f4-va-ki-a (Slovakia)</Term>\r\n  </Subject>\r\n</Vocabulary>",
+    "status": 200
+   }
+  },
+  {
+   "request": {
+    "method": "GET",
+    "params": [
+     [
+      "name",
+      "Swaziland"
+     ],
+     [
+      "nationid",
+      ""
+     ],
+     [
+      "placetypeid",
+      "81011"
+     ]
+    ],
+    "url": "http://vocabsservices.getty.edu/TGNService.asmx/TGNGetTermMatch"
+   },
+   "response": {
+    "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n<Vocabulary xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:noNamespaceSchemaLocation=\"http://vocabsservices.getty.edu/Schemas/TGN/TGNGetTermMatch.xsd\">\r\n  <Count>1</Count>\r\n  <Subject>\r\n    <Preferred_Term termid=\"1005693519\">Eswatini (nation)</Preferred_Term>\r\n    <Preferred_Parent>Swaziland (nation) [7001725], Africa (continent) [7001242], World (facet) [7029392]</Preferred_Parent>\r\n    <Subject_ID>7001725</Subject_ID>\r\n    <Term termid=\"1005819442\">i-Swaziland</Term>\r\n    <Term termid=\"143087\">Kingdom of Swaziland</Term>\r\n    <Term termid=\"143088\">Royaume du Swaziland</Term>\r\n    <Term termid=\"1005819434\">Suacilandia - Swaziland</Term>\r\n    <Term termid=\"1005819381\">Swa\u017ciland</Term>\r\n    <Term termid=\"308\">Swaziland</Term>\r\n    <Term termid=\"1005819437\">Swaziland nutome</Term>\r\n  </Subject>\r\n</Vocabulary>",
+    "status": 200
+   }
+  },
+  {
+   "request": {
+    "method": "GET",
+    "params": [
+     [
+      "name",
+      "Tasmania"
+     ],
+     [
+      "nationid",
+      ""
+     ],
+     [
+      "placetypeid",
+      "81011"
+     ]
+    ],
+    "url": "http://vocabsservices.getty.edu/TGNService.asmx/TGNGetTermMatch"
+   },
+   "response": {
+    "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n<Vocabulary xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:noNamespaceSchemaLocation=\"http://vocabsservices.getty.edu/Schemas/TGN/TGNGetTermMatch.xsd\">\r\n  <Count>0</Count>\r\n</Vocabulary>",
+    "status": 200
+   }
+  },
+  {
+   "request": {
+    "method": "GET",
+    "params": [
+     [
+      "name",
+      "United States Minor Outlying Islands"
+     ],
+     [
+      "nationid",
+      ""
+     ],
+     [
+      "placetypeid",
+      "81011"
+     ]
+    ],
+    "url": "http://vocabsservices.getty.edu/TGNService.asmx/TGNGetTermMatch"
+   },
+   "response": {
+    "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n<Vocabulary xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:noNamespaceSchemaLocation=\"http://vocabsservices.getty.edu/Schemas/TGN/TGNGetTermMatch.xsd\">\r\n  <Count>0</Count>\r\n</Vocabulary>",
+    "status": 200
+   }
+  },
+  {
+   "request": {
+    "method": "GET",
+    "params": [
+     [
+      "name",
+      "X"
+     ],
+     [
+      "nationid",
+      ""
+     ],
+     [
+      "placetypeid",
+      "81011"
+     ]
+    ],
+    "url": "http://vocabsservices.getty.edu/TGNService.asmx/TGNGetTermMatch"
+   },
+   "response": {
+    "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n<Vocabulary xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:noNamespaceSchemaLocation=\"http://vocabsservices.getty.edu/Schemas/TGN/TGNGetTermMatch.xsd\">\r\n  <Count>16</Count>\r\n  <Subject>\r\n    <Preferred_Term termid=\"14\">Belize (nation)</Preferred_Term>\r\n    <Preferred_Parent>Belize (nation) [7005346], North and Central America (continent) [1000001], World (facet) [7029392]</Preferred_Parent>\r\n    <Subject_ID>7005346</Subject_ID>\r\n    <Term termid=\"1005786145\">B\u00ea-li-x\u00ea</Term>\r\n  </Subject>\r\n  <Subject>\r\n    <Preferred_Term termid=\"1941\">Bosna i Hercegovina (nation)</Preferred_Term>\r\n    <Preferred_Parent>Bosnia and Herzegovina (nation) [7006664], Europe (continent) [1000003], World (facet) [7029392]</Preferred_Parent>\r\n    <Subject_ID>7006664</Subject_ID>\r\n    <Term termid=\"1005776073\">B\u00f4-xni-a H\u00e9c-x\u00ea-g\u00f4-vi-na</Term>\r\n    <Term termid=\"1005776180\">B\u00f4-xni-a H\u00e9c-x\u00ea-g\u00f4-vi-na (Bosnia v\u00e0 Herzegovina)</Term>\r\n  </Subject>\r\n  <Subject>\r\n    <Preferred_Term termid=\"141332\">Burkina (nation)</Preferred_Term>\r\n    <Preferred_Parent>Burkina Faso (nation) [1000208], Africa (continent) [7001242], World (facet) [7029392]</Preferred_Parent>\r\n    <Subject_ID>1000208</Subject_ID>\r\n    <Term termid=\"1005754335\">Bu\u1ed1c-ki-na Pha-x\u00f4</Term>\r\n    <Term termid=\"1005754481\">Bu\u1ed1c-ki-na Pha-x\u00f4 (Burkina Faso)</Term>\r\n  </Subject>\r\n  <Subject>\r\n    <Preferred_Term termid=\"249\">Guinea Ecuatorial (nation)</Preferred_Term>\r\n    <Preferred_Parent>Equatorial Guinea (nation) [1000161], Africa (continent) [7001242], World (facet) [7029392]</Preferred_Parent>\r\n    <Subject_ID>1000161</Subject_ID>\r\n    <Term termid=\"1005753866\">Ghi-n\u00ea X\u00edch-\u0111\u1ea1o</Term>\r\n    <Term termid=\"1005753955\">Ghi-n\u00ea X\u00edch-\u0111\u1ea1o (Equatorial Guinea)</Term>\r\n    <Term termid=\"1005753872\">Guinea X\u00edch \u0110\u1ea1o</Term>\r\n  </Subject>\r\n  <Subject>\r\n    <Preferred_Term termid=\"105\">\u00cdsland (nation)</Preferred_Term>\r\n    <Preferred_Parent>Iceland (nation) [1000077], Europe (continent) [1000003], World (facet) [7029392]</Preferred_Parent>\r\n    <Subject_ID>1000077</Subject_ID>\r\n    <Term termid=\"1005761524\">Ai-x\u01a1-len</Term>\r\n    <Term termid=\"1005761578\">Ai-x\u01a1-len (Iceland)</Term>\r\n  </Subject>\r\n  <Subject>\r\n    <Preferred_Term termid=\"176\">Nihon (nation)</Preferred_Term>\r\n    <Preferred_Parent>Japan (nation) [1000120], Asia (continent) [1000004], World (facet) [7029392]</Preferred_Parent>\r\n    <Subject_ID>1000120</Subject_ID>\r\n    <Term termid=\"1005744396\">\u041d\u0438x\u0443\u0443\u0434\u0438\u043d \u041d\u0443\u0442\u0433</Term>\r\n  </Subject>\r\n  <Subject>\r\n    <Preferred_Term termid=\"261\">Lesotho (nation)</Preferred_Term>\r\n    <Preferred_Parent>Lesotho (nation) [7001660], Africa (continent) [7001242], World (facet) [7029392]</Preferred_Parent>\r\n    <Subject_ID>7001660</Subject_ID>\r\n    <Term termid=\"1005818805\">L\u00ea-x\u00f4-th\u00f4</Term>\r\n    <Term termid=\"1005818829\">L\u00ea-x\u00f4-th\u00f4 (Lesotho)</Term>\r\n  </Subject>\r\n  <Subject>\r\n    <Preferred_Term termid=\"113\">Luxembourg (nation)</Preferred_Term>\r\n    <Preferred_Parent>Luxembourg (nation) [7003514], Europe (continent) [1000003], World (facet) [7029392]</Preferred_Parent>\r\n    <Subject_ID>7003514</Subject_ID>\r\n    <Term termid=\"1005767097\">L\u00fac-x\u0103m-bua</Term>\r\n  </Subject>\r\n  <Subject>\r\n    <Preferred_Term termid=\"273\">Mauritius (nation)</Preferred_Term>\r\n    <Preferred_Parent>Mauritius (nation) [1000177], Africa (continent) [7001242], World (facet) [7029392]</Preferred_Parent>\r\n    <Subject_ID>1000177</Subject_ID>\r\n    <Term termid=\"1005819266\">M\u00f4-ri-x\u01a1</Term>\r\n  </Subject>\r\n  <Subject>\r\n    <Preferred_Term termid=\"48\">Saint Vincent and the Grenadines (nation)</Preferred_Term>\r\n    <Preferred_Parent>Saint Vincent and the Grenadines (nation) [7004773], North and Central America (continent) [1000001], World (facet) [7029392]</Preferred_Parent>\r\n    <Subject_ID>7004773</Subject_ID>\r\n    <Term termid=\"1005785075\">Xanh Vin-x\u0103ng v\u00e0 Gr\u00eanad (Saint Vincent v\u00e0 Grenadines)</Term>\r\n  </Subject>\r\n  <Subject>\r\n    <Preferred_Term termid=\"1002194210\">As Su\u02bb\u016bd\u012byyah (nation)</Preferred_Term>\r\n    <Preferred_Parent>Saudi Arabia (nation) [1000137], Asia (continent) [1000004], World (facet) [7029392]</Preferred_Parent>\r\n    <Subject_ID>1000137</Subject_ID>\r\n    <Term termid=\"1005727227\">A-r\u1eadp X\u00ea-\u00fat</Term>\r\n    <Term termid=\"1005727256\">\u1ea2-r\u1eadp X\u00ea-\u00fat  (Saudi Arabia)</Term>\r\n  </Subject>\r\n  <Subject>\r\n    <Preferred_Term termid=\"291\">S\u00e9n\u00e9gal (nation)</Preferred_Term>\r\n    <Preferred_Parent>Senegal (nation) [1000189], Africa (continent) [7001242], World (facet) [7029392]</Preferred_Parent>\r\n    <Subject_ID>1000189</Subject_ID>\r\n    <Term termid=\"1005752421\">X\u00ea-n\u00ea-gan</Term>\r\n    <Term termid=\"1005752446\">X\u00ea-n\u00ea-gan (Senegal)</Term>\r\n  </Subject>\r\n  <Subject>\r\n    <Preferred_Term termid=\"1001214745\">Sesel (nation)</Preferred_Term>\r\n    <Preferred_Parent>Seychelles (nation) [1000190], Africa (continent) [7001242], World (facet) [7029392]</Preferred_Parent>\r\n    <Subject_ID>1000190</Subject_ID>\r\n    <Term termid=\"1005756869\">X\u00e2y-sen</Term>\r\n    <Term termid=\"1005756959\">X\u00e2y sen (Seychelles)</Term>\r\n  </Subject>\r\n  <Subject>\r\n    <Preferred_Term termid=\"347\">Solomon Islands (nation)</Preferred_Term>\r\n    <Preferred_Parent>Solomon Islands (nation) [1000233], Oceania (continent) [1000006], World (facet) [7029392]</Preferred_Parent>\r\n    <Subject_ID>1000233</Subject_ID>\r\n    <Term termid=\"1005748489\">Qu\u1ea7n \u0111\u1ea3o X\u00f4-l\u00f4-m\u00f4ng</Term>\r\n  </Subject>\r\n  <Subject>\r\n    <Preferred_Term termid=\"327611\">Soomaaliya (nation)</Preferred_Term>\r\n    <Preferred_Parent>Somalia (nation) [1000192], Africa (continent) [7001242], World (facet) [7029392]</Preferred_Parent>\r\n    <Subject_ID>1000192</Subject_ID>\r\n    <Term termid=\"1005799067\">X\u00f4-ma-li</Term>\r\n  </Subject>\r\n  <Subject>\r\n    <Preferred_Term termid=\"1001214839\">Vi\u1ec7t Nam (nation)</Preferred_Term>\r\n    <Preferred_Parent>Viet Nam (nation) [1000145], Asia (continent) [1000004], World (facet) [7029392]</Preferred_Parent>\r\n    <Subject_ID>1000145</Subject_ID>\r\n    <Term termid=\"1001214840\">C\u1ed9ng H\u00f2a X\u00e3 H\u1ed9i Ch\u1ee7 Ngh\u0129a Vi\u1ec7t Nam</Term>\r\n    <Term termid=\"182599\">C\u00f4ng H\u00f2a X\u00e3 H\u00f4i Chu Ngh\u0129a Vi\u00eat Nam</Term>\r\n    <Term termid=\"1005737392\">C\u00f4ng H\u00f2a X\u00e3 H\u1ed9i Ch\u1ee7 Ngh\u0129a Vi\u1ec7t Nam</Term>\r\n  </Subject>\r\n</Vocabulary>",
+    "status": 200
+   }
+  }
+ ],
+ "format": "bdq-qc-fixture",
+ "recorded_on": "2026-12-28",
+ "version": 1
+}
