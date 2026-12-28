@@ -4,8 +4,8 @@
 
 Workbench-owned, byte-identical copies of the recorded provider answers that
 `py_bdq_qc` (https://github.com/FilteredPush/py_bdq_qc) replays in its own tests, copied
-from `tests/fixtures/` at library commit `66d5e37f75f9891c173f9eec0ea79de265f856206e03d44c38c115ed3e769111`
-(master, after Step 13a, 2026-12-28). The library records them with
+from `tests/fixtures/` at library commit `28cd576df2c356480a2426b31e02fc224a69588063075c4af8455318ea62903f`
+(master, after Step 13b, 2026-12-28; the five files are unchanged since Step 13a, 66d5e37). The library records them with
 `tools/record_name_authorities.py` (development only, needs the network); the Catalogue of Life
 files come from ChecklistBank dataset 3LR (the then-latest release), the rank vocabulary from
 rs.gbif.org, the vocabularies from the GBIF vocabulary API, WoRMS and IRMNG from their Aphia
