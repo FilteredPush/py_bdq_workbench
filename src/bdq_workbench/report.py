@@ -15,6 +15,8 @@ class ReportInfo:
     """What the report says about the run beyond the counts."""
 
     use_case: str | None = None
+    use_case_iri: str | None = None
+    use_case_label: str | None = None
     policies: Sequence[tuple[str, int]] = ()
     filters: Sequence[str] = ()
     parameters: Mapping[str, str] = field(default_factory=dict)
@@ -33,8 +35,8 @@ def _counts(counter: Mapping[str, int]) -> str:
 
 def build_document(summary: RunSummary, info: ReportInfo) -> list[Block]:
     doc: list[Block] = [("title", f"BDQ data quality report: {summary.dataset}")]
-    if info.provenance:
-        doc.append(("table", ["Item", "Value"], [[k, v] for k, v in info.provenance.items()]))
+    if summary.markers is not None and summary.markers.marked:
+        doc.append(("warning", summary.markers.warning()))
     overview = [
         ["Records", str(summary.records)],
         ["Tests run or attempted", str(len(summary.bindings) + len(summary.unable))],
@@ -43,6 +45,8 @@ def build_document(summary: RunSummary, info: ReportInfo) -> list[Block]:
     if info.use_case:
         overview.insert(0, ["Use Case", info.use_case])
         overview.append(["Policies", ", ".join(f"{k} ({n} Tests)" for k, n in info.policies)])
+    if summary.markers is not None:
+        overview.append(["Synthetic or modified example data", summary.markers.summary_line()])
     overview.extend(["Record filter", f] for f in info.filters)
     overview.extend(["Parameter", f"{k} = {v}"] for k, v in sorted(info.parameters.items()))
     doc += [("h", "Overview"), ("table", ["Item", "Value"], overview)]
@@ -82,6 +86,35 @@ def build_document(summary: RunSummary, info: ReportInfo) -> list[Block]:
                     ["Records changed", str(summary.amended_records)],
                     ["Conflicting proposals not applied", str(summary.conflicts)],
                 ],
+            ),
+        ]
+    if summary.amended_by:
+        doc += [
+            ("h", "Amendments by Test"),
+            (
+                "table",
+                ["Test", "Term", "Changes applied"],
+                [
+                    [label, term, str(n)]
+                    for label, terms in sorted(summary.amended_by.items())
+                    for term, n in sorted(terms.items())
+                ],
+            ),
+        ]
+    if summary.attention_total:
+        listed = len(summary.attention)
+        note = (
+            f"{summary.attention_total} records have a NOT_COMPLIANT or POTENTIAL_ISSUE result "
+            "before amendment"
+            + (f"; the first {listed} are listed." if listed < summary.attention_total else ":")
+        )
+        doc += [
+            ("h", "Records needing attention"),
+            ("p", note),
+            (
+                "table",
+                ["Record", "Tests"],
+                [[a.name, ", ".join(a.labels)] for a in summary.attention],
             ),
         ]
     if summary.measures:
@@ -133,6 +166,11 @@ def build_document(summary: RunSummary, info: ReportInfo) -> list[Block]:
                 [[k, str(v)] for k, v in sorted(summary.errors.items())],
             ),
         ]
+    if info.provenance:
+        doc += [
+            ("h", "Provenance"),
+            ("table", ["Item", "Value"], [[k, v] for k, v in info.provenance.items()]),
+        ]
     return doc
 
 
@@ -150,6 +188,8 @@ def render_markdown(summary: RunSummary, info: ReportInfo) -> str:
             out.append(f"## {block[1]}\n")
         elif kind == "p":
             out.append(f"{block[1]}\n")
+        elif kind == "warning":
+            out.append(f"> **Warning:** {block[1]}\n")
         elif kind == "list":
             out.append("\n".join(f"- {_cell(item)}" for item in block[1]) + "\n")
         elif kind == "table":
@@ -170,6 +210,8 @@ def render_text(summary: RunSummary, info: ReportInfo) -> str:
             out.append(f"{block[1]}\n{'-' * len(block[1])}")
         elif kind == "p":
             out.append(f"{block[1]}\n")
+        elif kind == "warning":
+            out.append(f"WARNING: {block[1]}\n")
         elif kind == "list":
             out.append("\n".join(f"  * {item}" for item in block[1]) + "\n")
         elif kind == "table":

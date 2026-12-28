@@ -13,7 +13,7 @@ from .measures import (
 )
 from .output import read_jsonl, write_changes, write_jsonl
 from .phases import Change
-from .summary import RunSummary, summarize
+from .summary import Attention, RunSummary, summarize
 
 __all__ = [
     "MeasureResult",
@@ -23,6 +23,7 @@ __all__ = [
     "needed_guids",
     "plan_measures",
     "AmendedCsv",
+    "Attention",
     "Change",
     "RecordResult",
     "split_items",
