@@ -47,6 +47,7 @@ AUTHORITY_FILES = {
     "catalogue-of-life": FIXTURES / "name_catalogue_of_life.json",
     "worms": FIXTURES / "name_worms.json",
     "irmng": FIXTURES / "name_irmng.json",
+    "getty-tgn": FIXTURES / "getty_tgn.json",
 }
 EXTRACT = FIXTURES / "tg2_validation_extract.csv"  # the TIME and vocabulary rows (237)
 WIDE_EXTRACT = FIXTURES / "tg2_validation_wide.csv"  # every row of the reference

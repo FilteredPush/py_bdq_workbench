@@ -5,14 +5,16 @@
 Workbench-owned, byte-identical copies of the recorded provider answers that
 `py_bdq_qc` (https://github.com/FilteredPush/py_bdq_qc) replays in its own tests, copied
 from `tests/fixtures/` at library commit `28cd576df2c356480a2426b31e02fc224a69588063075c4af8455318ea62903f`
-(master, after Step 13b, 2026-12-28; the five files are unchanged since Step 13a, 66d5e37). The library records them with
+(master, after Step 13b, 2026-12-28; the five files are unchanged since Step 13a, 66d5e37; `getty_tgn.json` was added at library commit
+`4910d9f22234478757a7f219a50cb434e4ad1d69090ed1aac1f660d2181919e7`, Step 15, recorded from the Getty TGN
+web service `TGNGetTermMatch`, 2026-12-28). The library records them with
 `tools/record_name_authorities.py` (development only, needs the network); the Catalogue of Life
 files come from ChecklistBank dataset 3LR (the then-latest release), the rank vocabulary from
 rs.gbif.org, the vocabularies from the GBIF vocabulary API, WoRMS and IRMNG from their Aphia
 REST services. Replay is strict: an unrecorded request fails, there is no network fallback.
 The Catalogue of Life changes with each release, so refreshing a file can change expected rows.
 
-To refresh: copy the five files from a newer library checkout, update the commit and the
+To refresh: copy the six files from a newer library checkout, update the commit and the
 SHA-256 values below, and rerun `python tests/conformance.py tests/fixtures/tg2_validation_wide.csv`.
 `tests/test_conformance.py` checks the hashes.
 
@@ -23,6 +25,7 @@ SHA-256 values below, and rerun `python tests/conformance.py tests/fixtures/tg2_
 | name_catalogue_of_life.json | catalogue-of-life | 1f76780bcddac5798c37a0ff1817a3039f4f7717a96dd536863d5b97b76ac9bd |
 | name_worms.json | worms | 92e9100fddec374203f8d6c0376fb09babbc97642392b74c2e2e4b148993ffb9 |
 | name_irmng.json | irmng | 0b6ce343cf216c3d91af73475c86194cd170c08911e346d8e95e91e12d3a955f |
+| getty_tgn.json | getty-tgn | 5225e86b7d7140e2880549783bde142de9f1d836c5f7d0c7c74f16bf5e50ca7b |
 
 ## TG2 validation data
 

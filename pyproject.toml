@@ -43,6 +43,7 @@ Standard = "https://github.com/tdwg/bdq"
 
 [project.scripts]
 bdq-workbench = "bdq_workbench.cli:main"
+bdq-workbench-gui = "bdq_workbench.gui:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
