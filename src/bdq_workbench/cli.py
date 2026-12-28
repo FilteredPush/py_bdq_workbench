@@ -9,12 +9,11 @@ from contextlib import ExitStack
 from dataclasses import asdict
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import IO, Any
 
 from bdq_qc.ffdq import (
     ConfigurationError,
     Registry,
-    SourcedResponse,
     discover,
     multirecord_measures,
     standard_tests,
@@ -31,7 +30,7 @@ from .ingest import (
     suggest_view,
     view_to_yaml,
 )
-from .model import RecordFilter, scan_markers
+from .model import Dataset, RecordFilter, scan_markers
 from .policy import PlannedTest, TestPlan, TestStatus, build_plan, load_definitions
 from .report import ReportInfo, render_markdown, render_text
 from .reporting import (
@@ -46,7 +45,9 @@ from .reporting import (
 from .run import (
     AmendedCsv,
     Binding,
+    MeasureAccumulator,
     MeasureSpec,
+    PipelineOptions,
     Progress,
     RecordResponse,
     RecordResult,
@@ -58,13 +59,12 @@ from .run import (
     Unable,
     bind_test,
     build_context,
-    evaluate_measures,
     execute,
-    needed_guids,
     observe_context,
     parse_parameters,
     plan_measures,
     split_items,
+    stream,
     write_changes,
     write_jsonl,
 )
@@ -298,7 +298,57 @@ def _scheduling(args: argparse.Namespace, options: Mapping[str, Any] | None) -> 
         args.network_limit,
         RetryPolicy(args.retries + 1, args.retry_delay, max(10.0, args.retry_delay * 20)),
         overrides,
+        local=bool(args.replay) and not args.live,
     )
+
+
+def _run_per_record(
+    dataset: Dataset,
+    items: Sequence[Binding | Unable],
+    registry: Registry,
+    handle: IO[str],
+    summary: RunSummary,
+    accumulator: MeasureAccumulator,
+    phase: str,
+    scheduling: Scheduling,
+    stats: RunStats,
+    progress: Progress,
+    amended: AmendedCsv | None,
+    changes_out: IO[str] | None,
+) -> None:
+    """The debugging run: each Test called directly on every record, one Response object each.
+
+    It shares no code with the chunked pipeline (``run/pipeline.py``), which makes it the
+    reference the pipeline is compared with.
+    """
+
+    def on_result(result: RecordResult) -> None:
+        progress.tick()
+        summary.add_result(result)
+        if amended:
+            amended.write(result)
+        if changes_out:
+            write_changes(result.changes, changes_out)
+
+    wanted = accumulator.wanted
+
+    def tee() -> Iterable[RecordResponse]:
+        for response in execute(
+            dataset,
+            items,
+            registry,
+            on_result,
+            workers=1,
+            dedup=False,
+            scheduling=scheduling,
+            stats=stats,
+        ):
+            summary.add(response)
+            if response.typed is not None and response.guid in wanted and response.phase == phase:
+                accumulator.add(response.guid, response.typed, 1, response.record)
+            yield response
+
+    write_jsonl(tee(), handle)
 
 
 def _run(
@@ -374,8 +424,7 @@ def _run(
         (i.info.kind if isinstance(i, Binding) else i.kind) == "Amendment" for i in items
     )
     phase = args.measure_phase or ("POST_AMENDMENT" if has_amendments else "PRE_AMENDMENT")
-    wanted = needed_guids(specs)
-    collected: dict[str, list[SourcedResponse]] = {}
+    accumulator = MeasureAccumulator(specs, registry, phase)
     bindings = tuple(i for i in items if isinstance(i, Binding))
     unable = tuple(i for i in items if isinstance(i, Unable))
     summary = RunSummary(dataset.name, bindings=bindings, unable=unable, markers=markers)
@@ -412,40 +461,52 @@ def _run(
 
         stats = RunStats()
         progress = Progress(stats, sys.stderr, enabled=args.progress)
-
-        def on_result(result: RecordResult) -> None:
-            progress.tick()
-            summary.add_result(result)
-            if amended:
-                amended.write(result)
-            if changes_out:
-                write_changes(result.changes, changes_out)
-
-        def tee() -> Iterable[RecordResponse]:
-            for response in execute(
+        if args.no_dedup and args.workers == 1 and args.processes == 1:
+            _run_per_record(
                 dataset,
                 items,
                 registry,
-                on_result,
-                workers=args.workers,
+                handle,
+                summary,
+                accumulator,
+                phase,
+                scheduling,
+                stats,
+                progress,
+                amended,
+                changes_out,
+            )
+        else:
+            options = PipelineOptions(
+                measure_phase=phase,
+                streamed=accumulator.wanted - accumulator.whole,
+                whole=accumulator.whole,
                 dedup=not args.no_dedup,
+                amended_terms=amended.terms if amended else None,
+                changes=changes_out is not None,
+            )
+            for chunk in stream(
+                dataset,
+                items,
+                registry,
+                options,
+                workers=args.workers,
                 scheduling=scheduling,
                 stats=stats,
             ):
-                summary.add(response)
-                if (
-                    response.typed is not None
-                    and response.guid in wanted
-                    and response.phase == phase
-                ):
-                    collected.setdefault(response.guid, []).append(
-                        SourcedResponse(response.guid, response.typed, str(response.record))
-                    )
-                yield response
-
-        write_jsonl(tee(), handle)
+                handle.write(chunk.text)
+                if changes_out:
+                    changes_out.write(chunk.changes)
+                if amended:
+                    amended.write_text(chunk.amended)
+                summary.merge(chunk.summary)
+                for guid, response, n in chunk.measures:
+                    accumulator.add(guid, response, n)
+                for guid, record, response in chunk.whole:
+                    accumulator.add(guid, response, 1, record)
+                progress.tick()
         progress.finish()
-    summary.measures = evaluate_measures(specs, collected, registry, phase)
+    summary.measures = accumulator.results()
     if args.measures:
         with open(args.measures, "w", encoding="utf-8", newline="\n") as out:
             for measure in summary.measures:

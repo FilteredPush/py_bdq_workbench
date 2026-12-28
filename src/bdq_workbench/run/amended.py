@@ -15,8 +15,13 @@ class AmendedCsv:
 
     def __init__(self, handle: IO[str], terms: Sequence[str]) -> None:
         self.terms = tuple(terms)
+        self._handle = handle
         self._writer = csv.writer(handle, lineterminator="\n")
         self._writer.writerow(self.terms)
 
     def write(self, result: RecordResult) -> None:
         self._writer.writerow([result.final.get(t) or "" for t in self.terms])
+
+    def write_text(self, rows: str) -> None:
+        """Rows already formatted by a pipeline (``ChunkOutput.amended``)."""
+        self._handle.write(rows)

@@ -1,3 +1,4 @@
+import functools
 import json
 from pathlib import Path
 
@@ -146,14 +147,20 @@ def test_exceptions_in_a_test_are_isolated(tmp_path):
 
 
 def test_cli_reports_errors_and_continues(tmp_path, capsys, monkeypatch):
-    real = Registry.run_test
+    real = Registry.lookup
 
-    def flaky(self, identifier, record, parameters=None):
-        if record.get("dwc:occurrenceID") == "boom":
-            raise ValueError("bad")
-        return real(self, identifier, record, parameters)
+    def flaky_lookup(self, identifier):
+        function = real(self, identifier)
 
-    monkeypatch.setattr(Registry, "run_test", flaky)
+        @functools.wraps(function)
+        def flaky(**kwargs):
+            if "boom" in kwargs.values():
+                raise ValueError("bad")
+            return function(**kwargs)
+
+        return flaky
+
+    monkeypatch.setattr(Registry, "lookup", flaky_lookup)
     code, out = run(tmp_path, "occurrenceID\nboom\nfine\n", "--tests", LOCAL)
     assert code == 0
     assert [r["status"] for r in rows(out)] == ["ERROR", "RUN_HAS_RESULT"]

@@ -14,6 +14,7 @@ from .execute import (
     split_items,
 )
 from .measures import (
+    MeasureAccumulator,
     MeasureResult,
     MeasureSpec,
     MeasureState,
@@ -23,6 +24,7 @@ from .measures import (
 )
 from .output import read_jsonl, write_changes, write_jsonl
 from .phases import Change
+from .pipeline import ChunkOutput, ChunkPipeline, PipelineOptions, stream
 from .progress import Progress
 from .resilience import CPU, LANES, NETWORK, RetryPolicy, RunStats, observe_context
 from .schedule import Scheduling
@@ -39,6 +41,11 @@ __all__ = [
     "Scheduling",
     "build_context",
     "observe_context",
+    "ChunkOutput",
+    "ChunkPipeline",
+    "MeasureAccumulator",
+    "PipelineOptions",
+    "stream",
     "MeasureResult",
     "MeasureSpec",
     "MeasureState",
