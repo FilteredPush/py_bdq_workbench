@@ -1,0 +1,81 @@
+{
+ "authority": "worms",
+ "dataset": "worms",
+ "entries": [
+  {
+   "request": {
+    "method": "GET",
+    "params": [
+     [
+      "like",
+      "false"
+     ],
+     [
+      "marine_only",
+      "false"
+     ],
+     [
+      "offset",
+      "1"
+     ]
+    ],
+    "url": "https://www.marinespecies.org/rest/AphiaRecordsByName/Chicoreus%20palmarosae"
+   },
+   "response": {
+    "body": "[{\"AphiaID\":208134,\"url\":\"https:\\/\\/www.marinespecies.org\\/aphia.php?p=taxdetails&id=208134\",\"scientificname\":\"Chicoreus palmarosae\",\"authority\":\"(Lamarck, 1822)\",\"status\":\"junior subjective synonym\",\"unacceptreason\":null,\"taxonRankID\":220,\"rank\":\"Species\",\"valid_AphiaID\":1862244,\"valid_name\":\"Chicoreus rosarius\",\"valid_authority\":\"(G. Perry, 1811)\",\"parentNameUsageID\":205487,\"originalNameUsageID\":215638,\"kingdom\":\"Animalia\",\"phylum\":\"Mollusca\",\"class\":\"Gastropoda\",\"order\":\"Neogastropoda\",\"family\":\"Muricidae\",\"genus\":\"Chicoreus\",\"citation\":\"MolluscaBase eds. (2026). MolluscaBase. Chicoreus palmarosae (Lamarck, 1822). Accessed through: World Register of Marine Species at: https:\\/\\/www.marinespecies.org\\/aphia.php?p=taxdetails&id=208134 on 2026-12-28\",\"lsid\":\"urn:lsid:marinespecies.org:taxname:208134\",\"isMarine\":1,\"isBrackish\":0,\"isFreshwater\":0,\"isTerrestrial\":0,\"isExtinct\":null,\"match_type\":\"exact\",\"modified\":\"2026-06-11T07:44:09.133Z\"}]",
+    "status": 200
+   }
+  },
+  {
+   "request": {
+    "method": "GET",
+    "params": [
+     [
+      "like",
+      "false"
+     ],
+     [
+      "marine_only",
+      "false"
+     ],
+     [
+      "offset",
+      "1"
+     ]
+    ],
+    "url": "https://www.marinespecies.org/rest/AphiaRecordsByName/Graphis"
+   },
+   "response": {
+    "body": "[{\"AphiaID\":1485814,\"url\":\"https:\\/\\/www.marinespecies.org\\/aphia.php?p=taxdetails&id=1485814\",\"scientificname\":\"Graphis\",\"authority\":\"Adans., 1763\",\"status\":\"accepted\",\"unacceptreason\":null,\"taxonRankID\":180,\"rank\":\"Genus\",\"valid_AphiaID\":1485814,\"valid_name\":\"Graphis\",\"valid_authority\":\"Adans., 1763\",\"parentNameUsageID\":890026,\"originalNameUsageID\":null,\"kingdom\":\"Fungi\",\"phylum\":\"Ascomycota\",\"class\":\"Lecanoromycetes\",\"order\":\"Ostropales\",\"family\":\"Graphidaceae\",\"genus\":\"Graphis\",\"citation\":\"WoRMS (2026). Graphis Adans., 1763. Accessed at: https:\\/\\/www.marinespecies.org\\/aphia.php?p=taxdetails&id=1485814 on 2026-12-28\",\"lsid\":\"urn:lsid:marinespecies.org:taxname:1485814\",\"isMarine\":null,\"isBrackish\":null,\"isFreshwater\":null,\"isTerrestrial\":1,\"isExtinct\":null,\"match_type\":\"exact\",\"modified\":\"2021-02-24T12:37:51.187Z\"},{\"AphiaID\":137787,\"url\":\"https:\\/\\/www.marinespecies.org\\/aphia.php?p=taxdetails&id=137787\",\"scientificname\":\"Graphis\",\"authority\":\"Jeffreys, 1867\",\"status\":\"accepted\",\"unacceptreason\":null,\"taxonRankID\":180,\"rank\":\"Genus\",\"valid_AphiaID\":137787,\"valid_name\":\"Graphis\",\"valid_authority\":\"Jeffreys, 1867\",\"parentNameUsageID\":23005,\"originalNameUsageID\":137787,\"kingdom\":\"Animalia\",\"phylum\":\"Mollusca\",\"class\":\"Gastropoda\",\"order\":null,\"family\":\"Cimidae\",\"genus\":\"Graphis\",\"citation\":\"MolluscaBase eds. (2026). MolluscaBase. Graphis Jeffreys, 1867. Accessed through: World Register of Marine Species at: https:\\/\\/www.marinespecies.org\\/aphia.php?p=taxdetails&id=137787 on 2026-12-28\",\"lsid\":\"urn:lsid:marinespecies.org:taxname:137787\",\"isMarine\":1,\"isBrackish\":0,\"isFreshwater\":0,\"isTerrestrial\":0,\"isExtinct\":0,\"match_type\":\"exact\",\"modified\":\"2024-05-19T07:24:35.660Z\"}]",
+    "status": 200
+   }
+  },
+  {
+   "request": {
+    "method": "GET",
+    "params": [
+     [
+      "like",
+      "false"
+     ],
+     [
+      "marine_only",
+      "false"
+     ],
+     [
+      "offset",
+      "1"
+     ]
+    ],
+    "url": "https://www.marinespecies.org/rest/AphiaRecordsByName/Triplex%20rosaria"
+   },
+   "response": {
+    "body": "[{\"AphiaID\":406078,\"url\":\"https:\\/\\/www.marinespecies.org\\/aphia.php?p=taxdetails&id=406078\",\"scientificname\":\"Triplex rosaria\",\"authority\":\"G. Perry, 1811\",\"status\":\"superseded combination\",\"unacceptreason\":null,\"taxonRankID\":220,\"rank\":\"Species\",\"valid_AphiaID\":1862244,\"valid_name\":\"Chicoreus rosarius\",\"valid_authority\":\"(G. Perry, 1811)\",\"parentNameUsageID\":406070,\"originalNameUsageID\":406078,\"kingdom\":\"Animalia\",\"phylum\":\"Mollusca\",\"class\":\"Gastropoda\",\"order\":\"Neogastropoda\",\"family\":\"Muricidae\",\"genus\":\"Triplex\",\"citation\":\"MolluscaBase eds. (2026). MolluscaBase. Triplex rosaria G. Perry, 1811. Accessed through: World Register of Marine Species at: https:\\/\\/www.marinespecies.org\\/aphia.php?p=taxdetails&id=406078 on 2026-12-28\",\"lsid\":\"urn:lsid:marinespecies.org:taxname:406078\",\"isMarine\":1,\"isBrackish\":0,\"isFreshwater\":0,\"isTerrestrial\":0,\"isExtinct\":null,\"match_type\":\"exact\",\"modified\":\"2025-12-26T18:59:57.717Z\"}]",
+    "status": 200
+   }
+  }
+ ],
+ "format": "bdq-qc-fixture",
+ "recorded_on": "2026-12-28",
+ "version": 1
+}

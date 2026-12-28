@@ -1,0 +1,37 @@
+# Provenance of the test fixtures
+
+## Recorded authority fixtures
+
+Workbench-owned, byte-identical copies of the recorded provider answers that
+`py_bdq_qc` (https://github.com/FilteredPush/py_bdq_qc) replays in its own tests, copied
+from `tests/fixtures/` at library commit `28cd576df2c356480a2426b31e02fc224a69588063075c4af8455318ea62903f`
+(master, after Step 13b, 2026-12-28; the five files are unchanged since Step 13a, 66d5e37). The library records them with
+`tools/record_name_authorities.py` (development only, needs the network); the Catalogue of Life
+files come from ChecklistBank dataset 3LR (the then-latest release), the rank vocabulary from
+rs.gbif.org, the vocabularies from the GBIF vocabulary API, WoRMS and IRMNG from their Aphia
+REST services. Replay is strict: an unrecorded request fails, there is no network fallback.
+The Catalogue of Life changes with each release, so refreshing a file can change expected rows.
+
+To refresh: copy the five files from a newer library checkout, update the commit and the
+SHA-256 values below, and rerun `python tests/conformance.py tests/fixtures/tg2_validation_wide.csv`.
+`tests/test_conformance.py` checks the hashes.
+
+| File | Provider name | SHA-256 |
+|---|---|---|
+| gbif_vocabularies.json | gbif-vocabularies | 0b1f25f91b8bfc98abf6663631c2853078db40863961517d7e9dc9deca1e9bfa |
+| gbif_rank_vocabulary.json | gbif-rank-vocabulary | bba55c94a050bc332335529423c6e1cb647a34f77739302b59462afc582d35a8 |
+| name_catalogue_of_life.json | catalogue-of-life | 1f76780bcddac5798c37a0ff1817a3039f4f7717a96dd536863d5b97b76ac9bd |
+| name_worms.json | worms | 92e9100fddec374203f8d6c0376fb09babbc97642392b74c2e2e4b148993ffb9 |
+| name_irmng.json | irmng | 0b6ce343cf216c3d91af73475c86194cd170c08911e346d8e95e91e12d3a955f |
+
+## TG2 validation data
+
+- `tg2_validation_extract.csv`: the 237 TIME and vocabulary rows pinned in W3 to W9.
+- `tg2_validation_wide.csv`: a copy of `bdq/tg2/_review/docs/guide/implementers/TG2_test_validation_data.csv`
+  (tdwg/bdq, 1,151 rows, 110 Tests), the reference the library is also checked against; used by the
+  conformance test so that every NAME and SPACE row of the Tests the library registers is compared.
+
+| File | SHA-256 |
+|---|---|
+| tg2_validation_extract.csv | 0804070074408313d8267b2467d09e3ed8c283d53ef19c07f66879667a01cd14 |
+| tg2_validation_wide.csv | 78d2ab41ff8a89f8a94a4e01c807d708459810145b8ae10be893d0aeb2cf3711 |

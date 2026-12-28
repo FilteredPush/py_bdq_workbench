@@ -1,7 +1,8 @@
 """Development conformance: workbench Responses against ``bdq-run`` on the same inputs.
 
 Both tools are given the rows of a TG2 validation CSV for every implemented
-SingleRecord Test, with the same recorded provider fixture (strict replay). The
+SingleRecord Test, with the same recorded provider fixtures (strict replay of the five
+authorities in ``tests/fixtures``, see ``PROVENANCE.md``). The
 workbench is fed one dataset per (Test, Parameter values) group, as it runs a
 dataset, not as ``bdq-run`` runs a row; each Response is matched to its row by
 ``dataID`` and Test label.
@@ -37,8 +38,18 @@ from bdq_workbench.cli import main as workbench
 from bdq_workbench.run.binding import is_counting_measure
 
 HERE = Path(__file__).parent
-FIXTURE = HERE / "fixtures" / "gbif_vocabularies.json"
-EXTRACT = HERE / "fixtures" / "tg2_validation_extract.csv"
+FIXTURES = HERE / "fixtures"
+FIXTURE = FIXTURES / "gbif_vocabularies.json"
+# The workbench's copies of the library's recorded authority fixtures (see PROVENANCE.md).
+AUTHORITY_FILES = {
+    "gbif-vocabularies": FIXTURES / "gbif_vocabularies.json",
+    "gbif-rank-vocabulary": FIXTURES / "gbif_rank_vocabulary.json",
+    "catalogue-of-life": FIXTURES / "name_catalogue_of_life.json",
+    "worms": FIXTURES / "name_worms.json",
+    "irmng": FIXTURES / "name_irmng.json",
+}
+EXTRACT = FIXTURES / "tg2_validation_extract.csv"  # the TIME and vocabulary rows (237)
+WIDE_EXTRACT = FIXTURES / "tg2_validation_wide.csv"  # every row of the reference
 REFERENCE = (
     HERE.parent.parent / "bdq/tg2/_review/docs/guide/implementers/TG2_test_validation_data.csv"
 )
@@ -61,21 +72,77 @@ def read_rows(path: Path) -> list[dict[str, str]]:
         return list(csv.DictReader(handle))
 
 
-REPLAYED = {"gbif-vocabularies"}  # the providers the pinned fixture answers
+REPLAYED = {"gbif-vocabularies"}  # what the quick runs of the other test modules replay
+ALL_REPLAYED = set(AUTHORITY_FILES)
+
+# Acted Upon terms that place a Test in a domain (the library does not record a domain).
+NAME_TERMS = {
+    "dwc:scientificName",
+    "dwc:scientificNameID",
+    "dwc:taxonID",
+    "dwc:kingdom",
+    "dwc:phylum",
+    "dwc:class",
+    "dwc:order",
+    "dwc:family",
+    "dwc:genus",
+    "dwc:taxonRank",
+    "dwc:scientificNameAuthorship",
+    "dwc:namePublishedInYear",
+    "dwc:genericName",
+    "dwc:specificEpithet",
+    "dwc:infraspecificEpithet",
+    "dwc:acceptedNameUsage",
+}
+SPACE_TERMS = {
+    "dwc:country",
+    "dwc:countryCode",
+    "dwc:decimalLatitude",
+    "dwc:decimalLongitude",
+    "dwc:coordinateUncertaintyInMeters",
+    "dwc:geodeticDatum",
+    "dwc:minimumDepthInMeters",
+    "dwc:maximumDepthInMeters",
+    "dwc:minimumElevationInMeters",
+    "dwc:maximumElevationInMeters",
+    "dwc:locality",
+    "dwc:stateProvince",
+    "dwc:county",
+    "dwc:municipality",
+    "dwc:higherGeography",
+    "dwc:waterBody",
+    "dwc:island",
+    "dwc:islandGroup",
+    "dwc:continent",
+    "dwc:verbatimLocality",
+}
 
 
-def implemented_labels() -> list[str]:
-    """SingleRecord Tests whose providers the pinned fixture covers.
+def domain_labels(terms: set[str]) -> list[str]:
+    """SingleRecord Tests, counting Measures excluded, acting upon any of ``terms``."""
+    registry = discover()
+    return sorted(
+        label
+        for label in registry.labels()
+        if registry.info(label).resource_type == "SingleRecord"
+        and not is_counting_measure(registry.info(label))
+        and terms & set(registry.info(label).terms("ActedUpon"))
+    )
 
-    Tests added to the library later that need other providers are left out, so a
-    growing library does not break runs that replay only the pinned fixture.
+
+def implemented_labels(replayed: set[str] = REPLAYED) -> list[str]:
+    """SingleRecord Tests whose providers the replayed fixtures cover.
+
+    By default only the vocabulary fixture: Tests added to the library later that need
+    other providers are left out, so a growing library does not break the quick runs.
+    ``compare`` replays all five.
     """
     registry = discover()
     return sorted(
         label
         for label in registry.labels()
         if registry.info(label).resource_type == "SingleRecord"
-        and set(registry.info(label).providers) <= REPLAYED
+        and set(registry.info(label).providers) <= replayed
     )
 
 
@@ -91,7 +158,9 @@ def replayed_selection() -> str:
 def run_bdq_run(
     csv_path: Path, labels: Sequence[str], out: Path
 ) -> dict[tuple[str, str], Normalized]:
-    argv = [str(csv_path), "-o", str(out), "--replay", f"gbif-vocabularies={FIXTURE}"]
+    argv = [str(csv_path), "-o", str(out)]
+    for name, path in AUTHORITY_FILES.items():
+        argv += ["--replay", f"{name}={path}"]
     for label in labels:
         argv += ["-l", label]
     with redirect_stderr(io.StringIO()), redirect_stdout(io.StringIO()):
@@ -153,7 +222,8 @@ def run_workbench(
                 writer.writerows([[m.get(c, "") for c in columns] for m in members])
             out = stem.with_suffix(".jsonl")
             argv = ["run", str(data), "--tests", label, "-o", str(out)]
-            argv += ["--replay", f"gbif-vocabularies={FIXTURE}"]
+            for name, path in AUTHORITY_FILES.items():
+                argv += ["--replay", f"{name}={path}"]
             argv += [f"--param={term}={value}" for term, value in given]
             with redirect_stdout(io.StringIO()):
                 status = workbench(argv)
@@ -171,7 +241,11 @@ def run_workbench(
 def compare(csv_path: Path, work: Path) -> tuple[int, list[str]]:
     """The number of Responses compared, and a description of each difference."""
     rows = read_rows(csv_path)
-    labels = [label for label in implemented_labels() if any(r["Label"] == label for r in rows)]
+    labels = [
+        label
+        for label in implemented_labels(ALL_REPLAYED)
+        if any(r["Label"] == label for r in rows)
+    ]
     expected = run_bdq_run(csv_path, labels, work / "bdq-run.jsonl")
     actual = run_workbench(rows, labels, work)
     differences = [
