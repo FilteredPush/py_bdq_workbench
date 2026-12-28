@@ -63,6 +63,7 @@ class Scheduling:
     network_limit: int | None = None  # concurrent network-lane calls (default: the workers)
     retry: RetryPolicy = field(default_factory=RetryPolicy)
     lane_overrides: Mapping[str, str] = field(default_factory=dict)  # Test label or GUID -> lane
+    local: bool = False  # the providers answer from recorded files: no Test needs the network lane
 
 
 def invoke_test(registry: Registry, item: Binding, data: Values) -> Outcome:
@@ -135,7 +136,7 @@ class Runner:
             overrides = self.scheduling.lane_overrides
             found = overrides.get(item.info.label) or overrides.get(item.info.guid)
             if found is None:
-                found = NETWORK if item.info.providers else CPU
+                found = NETWORK if item.info.providers and not self.scheduling.local else CPU
             self._lanes[id(item)] = found
         return found
 

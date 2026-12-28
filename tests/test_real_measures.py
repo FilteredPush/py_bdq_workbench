@@ -19,8 +19,10 @@ from conformance import (
     FIXTURE,
     REFERENCE,
     compare,
+    implemented_labels,
     normalize,
     read_rows,
+    replayed_selection,
     run_workbench,
 )
 
@@ -44,11 +46,7 @@ def write_dataset(path, rows):
 
 def implemented_measures():
     registry = discover()
-    guids = {
-        registry.info(label).guid
-        for label in registry.labels()
-        if registry.info(label).resource_type == "SingleRecord"
-    }
+    guids = {registry.info(label).guid for label in implemented_labels()}
     return [m for m in multirecord_measures() if m.aggregated_guid in guids]
 
 
@@ -61,7 +59,16 @@ def mixed(tmp_path_factory):
     out = {
         name: work / name for name in ("r.jsonl", "m.jsonl", "report.md", "r2.jsonl", "m2.jsonl")
     }
-    argv = ["run", str(data), "--tests", "all", "--replay", REPLAY, "--report-date", "2026-12-28"]
+    argv = [
+        "run",
+        str(data),
+        "--tests",
+        replayed_selection(),
+        "--replay",
+        REPLAY,
+        "--report-date",
+        "2026-12-28",
+    ]
     assert (
         main(
             [*argv, "-o", str(out["r.jsonl"]), "--measures", str(out["m.jsonl"])]

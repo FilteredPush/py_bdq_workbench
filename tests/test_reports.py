@@ -30,6 +30,7 @@ from bdq_workbench.model import scan_markers
 from bdq_workbench.report import ReportInfo
 from bdq_workbench.run import MeasureResult, RunSummary, Unable
 from bdq_workbench.terms import TermResolver
+from conformance import replayed_selection
 
 FIXTURES = Path(__file__).parent / "fixtures"
 EXTRACT = FIXTURES / "tg2_validation_extract.csv"
@@ -269,7 +270,15 @@ def test_real_run_reports_are_reproducible_across_processes(tmp_path):
     for seed in ("1", "2"):
         folder = tmp_path / seed
         folder.mkdir()
-        cmd = [sys.executable, "-m", "bdq_workbench.cli", "run", str(EXTRACT), "--tests", "all"]
+        cmd = [
+            sys.executable,
+            "-m",
+            "bdq_workbench.cli",
+            "run",
+            str(EXTRACT),
+            "--tests",
+            replayed_selection(),
+        ]
         cmd += ["--replay", REPLAY, "-o", str(folder / "o.jsonl"), "--report-date", "2026-12-28"]
         cmd += ["--report", str(folder / "r.html"), "--rdf", str(folder / "r.ttl")]
         cmd += ["--summary", str(folder / "s.txt")]

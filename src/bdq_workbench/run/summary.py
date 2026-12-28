@@ -3,6 +3,7 @@
 from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass, field
+from typing import Any
 
 from ..model import Record, SyntheticMarkers, describe_record
 from .binding import Binding, Unable, is_counting_measure
@@ -18,6 +19,13 @@ def _order(item: tuple[str, int]) -> tuple[int, int, str]:
     return (0, int(key), key) if key.isdigit() else (1, 0, key)
 
 
+def summary_key(counting: bool, status: str, result: Any) -> str:
+    """The value a Response is tabulated under: its result where that is text, else its status."""
+    if counting:
+        return str(result) if result is not None else status
+    return result if isinstance(result, str) else status
+
+
 @dataclass(frozen=True)
 class Attention:
     """A record with a NOT_COMPLIANT or POTENTIAL_ISSUE result before amendment."""
@@ -25,6 +33,26 @@ class Attention:
     record: int
     name: str
     labels: tuple[str, ...]
+
+
+@dataclass
+class SummaryPart:
+    """What a run of some records adds to a ``RunSummary``, to be merged in input order.
+
+    Built by a pipeline worker for its chunk. ``tally`` counts Responses by (Test label,
+    phase, status, tabulation key) in the order they first occurred, so merging parts in
+    record order leaves every counter in the order a record-by-record run would.
+    """
+
+    records: int = 0
+    responses: int = 0
+    tally: dict[tuple[str, str, str, str], int] = field(default_factory=dict)
+    amended_records: int = 0
+    changes_applied: int = 0
+    conflicts: int = 0
+    amended_by: dict[str, Counter[str]] = field(default_factory=dict)
+    attention: list[Attention] = field(default_factory=list)
+    attention_total: int = 0
 
 
 @dataclass
@@ -125,24 +153,44 @@ class RunSummary:
                 name = describe_record(Record(result.record, result.initial, source))
                 self.attention.append(Attention(result.record, name, labels))
 
+    def is_counting(self, label: str) -> bool:
+        return label in self._counting_labels
+
     def add(self, response: RecordResponse) -> None:
         self.records = max(self.records, response.record)
         self.responses += 1
-        if response.label in self._counting_labels:  # other Measures read data like a Test
-            key = str(response.result) if response.result is not None else response.status
-            self.counting.setdefault(response.label, {}).setdefault(response.phase, Counter())[
-                key
-            ] += 1
+        key = summary_key(response.label in self._counting_labels, response.status, response.result)
+        self.tabulate(response.label, response.phase, response.status, key, 1)
+
+    def tabulate(self, label: str, phase: str, status: str, key: str, n: int) -> None:
+        """Count ``n`` Responses of one Test, phase, status and tabulation key."""
+        if label in self._counting_labels:  # other Measures read data like a Test
+            self.counting.setdefault(label, {}).setdefault(phase, Counter())[key] += n
             return
-        key = response.result if isinstance(response.result, str) else response.status
-        if response.phase == "POST_AMENDMENT":
-            self.post.setdefault(response.label, Counter())[key] += 1
+        if phase == "POST_AMENDMENT":
+            self.post.setdefault(label, Counter())[key] += n
             return
-        self.by_test.setdefault(response.label, Counter())[key] += 1
-        if response.status == "EXTERNAL_PREREQUISITES_NOT_MET":
-            self.external[response.label] += 1
-        elif response.status == "ERROR":
-            self.errors[response.label] += 1
+        self.by_test.setdefault(label, Counter())[key] += n
+        if status == "EXTERNAL_PREREQUISITES_NOT_MET":
+            self.external[label] += n
+        elif status == "ERROR":
+            self.errors[label] += n
+
+    def merge(self, part: SummaryPart) -> None:
+        """Add what a chunk of records contributed; parts must come in record order."""
+        self.records = max(self.records, part.records)
+        self.responses += part.responses
+        for (label, phase, status, key), n in part.tally.items():
+            self.tabulate(label, phase, status, key, n)
+        self.amended_records += part.amended_records
+        self.changes_applied += part.changes_applied
+        self.conflicts += part.conflicts
+        for label, terms in part.amended_by.items():
+            self.amended_by.setdefault(label, Counter()).update(terms)
+        self.attention_total += part.attention_total
+        room = ATTENTION_CAP - len(self.attention)
+        if room > 0:
+            self.attention.extend(part.attention[:room])
 
 
 def summarize(

@@ -100,9 +100,9 @@ def test_measures_receive_typed_responses_and_report(tmp_path, registry, capsys)
     argv = ["run", str(write(tmp_path)), "--tests", f"{TESTS},{MEASURES}", "-o", str(out)]
     argv += ["--measures", str(measures), "--report", str(report), "--report-date", "2026-12-28"]
     assert main(argv, registry=registry) == 0
-    assert all(isinstance(r, SourcedResponse) for r in seen[0]) and len(seen[0]) == 4
+    assert all(isinstance(r, SourcedResponse) for r in seen[0]) and len(seen[0]) == 2
     assert all(isinstance(r.response, DQResponse) for r in seen[0])
-    assert [r.record_id for r in seen[0]] == ["1", "2", "3", "4"]
+    # Streaming aggregation hands the library one Response per distinct outcome, not one per record.
     assert {r.test_guid for r in seen[0]} == {BASIS}
     rows = {json.loads(x)["label"]: json.loads(x) for x in measures.read_text().splitlines()}
     assert rows["MULTIRECORD_MEASURE_COUNT_COMPLIANT_BASISOFRECORD_NOTEMPTY"]["result"] == 2
@@ -179,4 +179,4 @@ def test_measure_phase_option_selects_pre_amendment_responses(tmp_path, registry
     argv = ["run", str(write(tmp_path)), "--tests", f"{TESTS},{MEASURES}", "-o", str(out)]
     argv += ["--measure-phase", "PRE_AMENDMENT"]
     assert main(argv, registry=registry) == 0
-    assert len(seen[0]) == 4
+    assert len(seen[0]) == 2

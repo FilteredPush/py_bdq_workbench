@@ -96,12 +96,13 @@ prints the speedups (it is not run by CI).
 `--workers`). Each worker builds its own provider context and registry from the
 `--replay` / `--live` options, so nothing live is pickled and provider caches are per
 process and last for the run; units of work are plain data (Test GUID, Parameters,
-declared values). The main process still reads the records, assembles the Responses in
-record and Test order, and writes the output, so the output is byte-identical to the
-serial run (`--start-method spawn` and `fork` are both tested). It helps only when the
-Tests themselves dominate the run: the pure-Python Tests here cost well under a
-millisecond each, so the main process's own work (building and writing Responses, counting
-Measures, the summary) limits the gain; see the plan for measurements.
+declared values). With replayed or offline providers (`--replay` without `--live`) the
+workers also run the counting Measures and render the output lines, in chunks of 500
+records; the main process reads the records, writes the chunks in input order and merges
+their summaries, so the output is byte-identical to the serial run (`--start-method spawn`
+and `fork` are both tested). Live providers keep the retrying, throttled path in the main
+process. See the plan (W9a) for measurements: 100,000 records in 55 s on 4 cores, 1,000,000
+in 11 minutes, peak memory under 700 MB.
 
 Tests that consult a provider run in the *network* lane, the others in the *cpu* lane
 (`--lane` overrides it). A provider call that raises `ServiceUnavailable` is a service
@@ -112,8 +113,9 @@ breaker holds the lane for a doubling cooldown, then lets one probe through. A l
 keeps failing is abandoned: its remaining calls answer `EXTERNAL_PREREQUISITES_NOT_MET`
 without being made. A Test that returns that status for another reason is never retried.
 `--progress` reports progress and run statistics on standard error (trouble is always
-reported). Memory does not grow with the input except for the Responses the Measures need
-and the memo, which is emptied past 500,000 entries. `python scripts/scale_benchmark.py`
+reported). Memory does not grow with the input: MultiRecord Measures are aggregated
+incrementally (one Response per distinct outcome and its count), and the memo is emptied
+past 500,000 entries. `python scripts/scale_benchmark.py`
 generates a large synthetic file and reports throughput, speedup, peak memory and output
 hashes for per-record, dedup, threads and processes (not run by CI).
 

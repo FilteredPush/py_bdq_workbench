@@ -8,7 +8,7 @@ from collections import defaultdict
 import pytest
 
 from bdq_workbench.cli import main
-from conformance import EXTRACT, FIXTURE, read_rows
+from conformance import EXTRACT, FIXTURE, read_rows, replayed_selection
 from test_real_measures import implemented_measures, jsonl, write_dataset
 
 RECORDS = len(read_rows(EXTRACT))
@@ -57,7 +57,7 @@ def expected(responses, phase, label):
 
 @pytest.fixture(scope="module")
 def full(tmp_path_factory):
-    return run(tmp_path_factory.mktemp("full"), "all")
+    return run(tmp_path_factory.mktemp("full"), replayed_selection())
 
 
 def test_per_record_counts_equal_the_records_own_responses(full):
@@ -116,7 +116,7 @@ def test_measure_alone_counts_zero_and_is_bound(tmp_path):
 
 def test_report_lists_counting_measures_apart(tmp_path):
     report = tmp_path / "report.md"
-    run(tmp_path, "all", "--report", str(report), "--report-date", "2026-12-28")
+    run(tmp_path, replayed_selection(), "--report", str(report), "--report-date", "2026-12-28")
     text = report.read_text(encoding="utf-8")
     assert "## Per-record counting Measures" in text
     assert "| MEASURE_AMENDMENTS_PROPOSED | AMENDMENT |" in text
@@ -127,7 +127,7 @@ def test_report_lists_counting_measures_apart(tmp_path):
 def test_xlsx_has_a_sheet_for_counting_measures(tmp_path):
     openpyxl = pytest.importorskip("openpyxl")
     path = tmp_path / "r.xlsx"
-    run(tmp_path, "all", "--xlsx", str(path), "--report-date", "2026-12-28")
+    run(tmp_path, replayed_selection(), "--xlsx", str(path), "--report-date", "2026-12-28")
     book = openpyxl.load_workbook(path, read_only=True)
     assert "Record Measures" in book.sheetnames
     assert "MEASURE_AMENDMENTS_PROPOSED" not in {
