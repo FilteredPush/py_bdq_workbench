@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 from bdq_qc.baseline import BDQ_BASELINE
-from bdq_qc.ffdq import discover, standard_tests
+from bdq_qc.ffdq import discover, multirecord_measures, standard_tests
 
 from bdq_workbench.cli import main
 from bdq_workbench.policy import TestStatus, build_plan, load_definitions, packaged_provenance
@@ -105,7 +105,16 @@ def test_cli_preflight_does_not_write(tmp_path, capsys):
     assert not out.exists()
     text = capsys.readouterr().out
     assert "VALIDATION_BASISOFRECORD_NOTEMPTY: BOUND" in text
-    assert "MULTIRECORD_MEASURE_QA_YEAR_NOTEMPTY: VALIDATION_UNABLE" in text
+    plan = build_plan(DEFS, DEFS.find_use_case("Alien-Species"), REG)
+    unimplemented = {t.guid for t in plan.with_status(TestStatus.UNIMPLEMENTED)}
+    unable = [
+        m.label
+        for m in multirecord_measures()
+        if m.guid in {t.guid for t in plan.with_status(TestStatus.MULTIRECORD)}
+        and m.aggregated_guid in unimplemented
+    ]
+    assert unable  # the Use Case still names Tests the library does not implement
+    assert all(f"{label}: VALIDATION_UNABLE" in text for label in unable)
 
 
 def test_cli_unknown_use_case(tmp_path, capsys):

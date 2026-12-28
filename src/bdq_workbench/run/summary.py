@@ -13,6 +13,11 @@ ATTENTION_CAP = 100
 ATTENTION_RESULTS = ("NOT_COMPLIANT", "POTENTIAL_ISSUE")
 
 
+def _order(item: tuple[str, int]) -> tuple[int, int, str]:
+    key = item[0]
+    return (0, int(key), key) if key.isdigit() else (1, 0, key)
+
+
 @dataclass(frozen=True)
 class Attention:
     """A record with a NOT_COMPLIANT or POTENTIAL_ISSUE result before amendment."""
@@ -36,6 +41,7 @@ class RunSummary:
     amended_records: int = 0
     changes_applied: int = 0
     conflicts: int = 0
+    counting: dict[str, dict[str, Counter[str]]] = field(default_factory=dict)  # label, phase
     measures: list[MeasureResult] = field(default_factory=list)
     attention: list[Attention] = field(default_factory=list)  # the first ATTENTION_CAP records
     attention_total: int = 0
@@ -55,6 +61,8 @@ class RunSummary:
                 lines.append(f"WARNING: {self.markers.warning()}")
         lines.append("")
         for binding in self.bindings:
+            if binding.label in self.counting:
+                continue
             counts = self.by_test.get(binding.label, Counter())
             shown = ", ".join(f"{k}={v}" for k, v in sorted(counts.items())) or "no responses"
             lines.append(f"{binding.label} [{binding.status.value}]: {shown}")
@@ -69,8 +77,14 @@ class RunSummary:
                 f"Amendments: {self.changes_applied} changes applied in {self.amended_records} "
                 f"records; {self.conflicts} conflicting proposals not applied",
             ]
+        if self.counting:
+            lines += ["", "Per-record counting Measures (count: records):"]
+            for label, phases in sorted(self.counting.items()):
+                for phase, counts in sorted(phases.items()):
+                    shown = ", ".join(f"{k}: {v}" for k, v in sorted(counts.items(), key=_order))
+                    lines.append(f"  {label} [{phase}]: {shown}")
         if self.measures:
-            lines += ["", "Measures:"]
+            lines += ["", "MultiRecord Measures:"]
             lines += [
                 f"  {m.label}: {m.result if m.result is not None else m.status}"
                 f" ({m.inputs} Responses)"
@@ -111,6 +125,12 @@ class RunSummary:
     def add(self, response: RecordResponse) -> None:
         self.records = max(self.records, response.record)
         self.responses += 1
+        if response.kind == "Measure":  # a per-record counting Measure
+            key = str(response.result) if response.result is not None else response.status
+            self.counting.setdefault(response.label, {}).setdefault(response.phase, Counter())[
+                key
+            ] += 1
+            return
         key = response.result if isinstance(response.result, str) else response.status
         if response.phase == "POST_AMENDMENT":
             self.post.setdefault(response.label, Counter())[key] += 1

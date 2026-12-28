@@ -9,8 +9,14 @@ dataset, not as ``bdq-run`` runs a row; each Response is matched to its row by
 Normalization (the same on both sides): a Response becomes
 ``(status, result)`` where ``result`` is the empty string for no result, the
 canonical JSON (sorted keys) for the AMENDED and FILLED_IN statuses, and the
-string otherwise. Free-text comments are not compared (``bdq-run`` does not
-write them); Response order, provenance and phase are not compared.
+string otherwise. The SingleRecord counting Measures (``MEASURE_AMENDMENTS_PROPOSED`` and the
+three ``MEASURE_VALIDATIONTESTS_*``) are excluded from the workbench run on these rows: their
+input is a simulated list of Responses in the data, not a record the workbench could produce
+(it counts the Responses of its own run, see ``tests/test_counting_measures.py``). For them the
+workbench side calls the library Measure with the same parsed list, so the check covers the
+Measure registration and the normalization, not the workbench's own feeding. Free-text
+comments are not compared (``bdq-run`` does not write them); Response
+order, provenance and phase are not compared.
 
 Run as a script for the full reference CSV:
 ``python tests/conformance.py [CSV]``; it exits 1 on any difference.
@@ -24,7 +30,7 @@ from collections.abc import Mapping, Sequence
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
-from bdq_qc.ffdq import discover
+from bdq_qc.ffdq import discover, parse_response_list
 from bdq_qc.runner import main as bdq_run
 
 from bdq_workbench.cli import main as workbench
@@ -78,13 +84,38 @@ def run_bdq_run(
     return results
 
 
+def is_counting(label: str) -> bool:
+    info = discover().info(label)
+    return info.kind == "Measure" and info.resource_type == "SingleRecord"
+
+
+def run_counting(
+    rows: Sequence[Mapping[str, str]], labels: Sequence[str]
+) -> dict[tuple[str, str], Normalized]:
+    """Counting Measures fed the simulated Response list of each row, through the library."""
+    registry = discover()
+    results: dict[tuple[str, str], Normalized] = {}
+    for label in labels:
+        info = registry.info(label)
+        argument = next(a for a in info.arguments if a.role == "ActedUpon")
+        function = registry.lookup(label)
+        for row in rows:
+            if row["Label"] == label:
+                responses = parse_response_list(row.get(argument.term))
+                response = function(**{argument.name: responses})
+                results[(row["dataID"], label)] = normalize(response.status.value, response.result)
+    return results
+
+
 def run_workbench(
     rows: Sequence[Mapping[str, str]], labels: Sequence[str], work: Path
 ) -> dict[tuple[str, str], Normalized]:
     """Run each Test on the rows of its label, one dataset per Parameter setting."""
+    counting = [label for label in labels if is_counting(label)]
+    labels = [label for label in labels if not is_counting(label)]
     infos = {label: discover().info(label) for label in labels}
     columns = [c for c in rows[0] if c.startswith(DATA_PREFIXES)]
-    results: dict[tuple[str, str], Normalized] = {}
+    results = run_counting(rows, counting)
     for label in labels:
         parameters = infos[label].terms("Parameter")
         groups: dict[tuple[tuple[str, str], ...], list[Mapping[str, str]]] = {}

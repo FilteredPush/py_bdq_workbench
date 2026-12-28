@@ -76,7 +76,7 @@ def mixed(tmp_path_factory):
 def test_all_selects_only_measures_of_implemented_tests(mixed):
     measures = jsonl(mixed["m.jsonl"])
     assert {m["label"] for m in measures} == {m.label for m in implemented_measures()}
-    assert len(measures) == 28
+    assert len(measures) == len(implemented_measures()) > 0
 
 
 def test_real_measures_are_nonempty_and_match_the_responses(mixed):
@@ -91,7 +91,7 @@ def test_real_measures_are_nonempty_and_match_the_responses(mixed):
         meta = rules[measure["label"]]
         seen = by_test[meta.aggregated_label]
         assert measure["phase"] == "POST_AMENDMENT"
-        assert measure["inputs"] == len(seen) == 190
+        assert measure["inputs"] == len(seen) == len(read_rows(EXTRACT))
         counts = Counter((r["status"], r["result"]) for r in seen)
         compliant = counts[("RUN_HAS_RESULT", "COMPLIANT")]
         assert compliant > 0, meta.label  # the extract has compliant rows for every Test
@@ -126,7 +126,7 @@ def test_workbench_reproduces_the_expected_responses_of_the_csv(tmp_path):
     rows = read_rows(EXTRACT)
     labels = sorted({r["Label"] for r in rows})
     actual = run_workbench(rows, labels, tmp_path)
-    assert len(actual) == len(rows) == 190
+    assert len(actual) == len(rows)
     wrong = [
         r["dataID"]
         for r in rows
@@ -138,14 +138,14 @@ def test_workbench_reproduces_the_expected_responses_of_the_csv(tmp_path):
 
 def test_matches_bdq_run_on_the_extract(tmp_path):
     total, differences = compare(EXTRACT, tmp_path)
-    assert total == 190
+    assert total == len(read_rows(EXTRACT))
     assert differences == []
 
 
 @pytest.mark.skipif(not REFERENCE.exists(), reason="the BDQ reference validation CSV is absent")
 def test_matches_bdq_run_on_the_reference_csv(tmp_path):
     total, differences = compare(REFERENCE, tmp_path)
-    assert total >= 190
+    assert total >= len(read_rows(EXTRACT))
     assert differences == []
 
 
@@ -157,11 +157,15 @@ def test_two_runs_are_identical(mixed):
 def test_report_shows_real_measure_results(mixed):
     report = mixed["report.md"].read_text(encoding="utf-8")
     assert "## Measures (Responses taken post-amendment)" in report
-    assert (
-        "| MULTIRECORD_MEASURE_COUNT_COMPLIANT_BASISOFRECORD_NOTEMPTY | RUN_HAS_RESULT | 23 | 190 |"
-        in report
+    rows = read_rows(EXTRACT)
+    compliant = sum(
+        r["label"] == "VALIDATION_BASISOFRECORD_NOTEMPTY"
+        and r["result"] == "COMPLIANT"
+        and r["phase"] == "POST_AMENDMENT"
+        for r in jsonl(mixed["r.jsonl"])
     )
-    assert (
-        "| MULTIRECORD_MEASURE_QA_DCTYPE_STANDARD | RUN_HAS_RESULT | NOT_COMPLETE | 190 |" in report
-    )
+    count = "MULTIRECORD_MEASURE_COUNT_COMPLIANT_BASISOFRECORD_NOTEMPTY"
+    assert f"| {count} | RUN_HAS_RESULT | {compliant} | {len(rows)} |" in report
+    qa = "MULTIRECORD_MEASURE_QA_DCTYPE_STANDARD"
+    assert f"| {qa} | RUN_HAS_RESULT | NOT_COMPLETE | {len(rows)} |" in report
     assert "Warnings" not in report

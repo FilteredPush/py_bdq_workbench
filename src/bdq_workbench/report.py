@@ -33,6 +33,13 @@ def _counts(counter: Mapping[str, int]) -> str:
     return ", ".join(f"{k}: {v}" for k, v in sorted(counter.items())) or "no responses"
 
 
+def _counts_by_value(counter: Mapping[str, int]) -> str:
+    def order(key: str) -> tuple[int, int, str]:
+        return (0, int(key), key) if key.isdigit() else (1, 0, key)
+
+    return ", ".join(f"{k}: {counter[k]}" for k in sorted(counter, key=order))
+
+
 def build_document(summary: RunSummary, info: ReportInfo) -> list[Block]:
     doc: list[Block] = [("title", f"BDQ data quality report: {summary.dataset}")]
     if summary.markers is not None and summary.markers.marked:
@@ -55,6 +62,8 @@ def build_document(summary: RunSummary, info: ReportInfo) -> list[Block]:
 
     rows = []
     for binding in summary.bindings:
+        if binding.label in summary.counting:
+            continue
         counts: Mapping[str, int] = summary.by_test.get(binding.label, {})
         after = summary.post.get(binding.label)
         shown = _counts(counts)
@@ -115,6 +124,25 @@ def build_document(summary: RunSummary, info: ReportInfo) -> list[Block]:
                 "table",
                 ["Record", "Tests"],
                 [[a.name, ", ".join(a.labels)] for a in summary.attention],
+            ),
+        ]
+    if summary.counting:
+        doc += [
+            ("h", "Per-record counting Measures"),
+            (
+                "p",
+                "Each record gets one result per Measure and phase: the number of its own "
+                "Responses that match. Only Tests that were run on the record are counted. "
+                "The cells show the count and the number of records with that count.",
+            ),
+            (
+                "table",
+                ["Measure", "Phase", "Records by count"],
+                [
+                    [label, phase, _counts_by_value(counts)]
+                    for label, phases in sorted(summary.counting.items())
+                    for phase, counts in sorted(phases.items())
+                ],
             ),
         ]
     if summary.measures:

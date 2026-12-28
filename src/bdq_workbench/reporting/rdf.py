@@ -133,9 +133,13 @@ def build_graph(summary: RunSummary, info: ReportInfo) -> Graph:
             if argument.role == "Parameter":
                 continue
             graph.add((test, WB[f"has{argument.role}Term"], _term(argument.term)))
-        phases = {"PRE_AMENDMENT": summary.by_test, "POST_AMENDMENT": summary.post}
-        for phase, table in phases.items():
-            counts: Counter[str] | Mapping[str, int] = table.get(binding.label, Counter())
+        tables: dict[str, Mapping[str, Mapping[str, int]]] = {
+            "PRE_AMENDMENT": summary.by_test,
+            "POST_AMENDMENT": summary.post,
+        }
+        phases = {p: t.get(binding.label, Counter()) for p, t in tables.items()}
+        phases.update(summary.counting.get(binding.label, {}))
+        for phase, counts in phases.items():
             for outcome, n in sorted(counts.items()):
                 node = _urn("count", str(run), binding.info.guid, phase, outcome)
                 graph.add((node, RDF.type, WB.OutcomeCount))
