@@ -1,8 +1,52 @@
 # py_bdq_workbench implementation plan
 
-Status: accepted 2026-12-28; work begins with steps W0 to W5 (marker WB-B).
+Status: active, revised 2026-12-28 after integration review. W0-W5 machinery is
+implemented. Next are W5a (provider and execution hardening) and W5b (real
+MultiRecord Measure and conformance integration); WB-B remains open until W5b
+passes. W6 follows those integration gates.
 Repository: https://github.com/FilteredPush/py_bdq_workbench (distribution
 `py-bdq-workbench`, import name `bdq_workbench`).
+
+## Repository write boundary (hard constraint)
+
+Work under this plan may modify only `FilteredPush/py_bdq_workbench` and
+`FilteredPush/py_bdq_qc`. Every other repository is reference-only, including
+`tdwg/bdq`, `rs.tdwg.org`, the Java `_qc` libraries, `kurator-ffdq`,
+`bdqtestrunner`, and Java `bdq_workbench`. Reference-only means no file edits,
+generated output, branches, commits, tags, pushes, pull requests, issue edits,
+or issue comments. Never change source RDF, validation CSVs, Java code, or
+Java expected output to make Python agree.
+
+Read, copy with provenance, or execute reference material where needed. Keep
+scratch output outside reference checkouts. Record discrepancies and baseline
+decisions in this repository or the companion library. Hand any required
+external correction to the user as a finding; do not make it under this plan.
+
+## Provider policy
+
+Development tests use small, targeted, versioned recordings of the exact
+source-authority requests exercised when validating implementations,
+especially against the Test validation CSVs. Replay is offline and strict,
+with no live fallback. These recordings are development-only validation
+fixtures, not a supported offline mode for evaluating arbitrary datasets and
+not dataset-run provenance. Other focused unit tests may use fake providers.
+
+Normal evaluation of arbitrary datasets uses live source authorities with
+bounded, thread-safe, single-flight response caching. Duplicate lookups
+coalesce; successful answers remain cached within the configured bounds;
+failures follow the short backoff semantics and never become scientific
+negatives. Dataset caches are ephemeral per context/process, not persistent
+cross-run authority snapshots. Do not add a production response-recording mode
+or replayable dataset-run artifact.
+
+`py_bdq_qc` will expose an explicit standard-context factory for its known
+cached live providers, and public metadata naming the providers each Test
+requires. The workbench chooses and binds that context; discovery and context
+construction perform no network I/O. Normal `bdq-workbench run` uses the
+cached-live context. `--replay` is confined to development validation and is
+not an arbitrary-dataset evaluation mode. Preflight must diagnose missing
+providers before execution, without a traceback or an apparently successful
+partial run.
 
 Decisions of the maintainer (2026-12-28): a GUI is wanted; a process pool is
 wanted for 1.0; all features of the Java `bdq_workbench` are to be provided;
@@ -36,8 +80,10 @@ to WB-E that gate steps of that plan.
 4. Handle production scale (millions of records, heavily repeated values) through
    distinct-tuple deduplication and parallel execution, with Responses identical
    to a sequential, per-record run (guide §6.2, §6.6.1).
-5. Make runs reproducible: record the baseline, library versions, parameters
-   and provider responses used.
+5. Make runs reproducible: record the baseline, library versions, parameters,
+   provider configuration, and authority/dataset identifiers. Targeted recorded
+   responses are development-only validation fixtures, not persistent
+   arbitrary-dataset run artifacts.
 
 **Out of scope**
 
@@ -73,8 +119,13 @@ Following guide §6.5.1 and §6.6:
 
 Tests never raise to the framework (guide §6.5.1). Anything that does raise is
 caught by the registry guard in `py_bdq_qc` and is a defect report, not a
-workbench error path. The workbench handles `ConfigurationError` itself, because
-it means the workbench built the `Context` wrongly.
+workbench error path. The workbench still isolates any unexpected escaping
+per-Test exception, reports it clearly as a defect, and continues other work.
+It handles `ConfigurationError` itself because that means the workbench built
+the `Context` wrongly: public metadata names each Test's required providers,
+and preflight reports missing names before execution. A configuration failure
+produces a concise diagnostic and nonzero exit, never a traceback or an
+apparently successful partial run.
 
 ## 3. Design
 
@@ -89,7 +140,7 @@ py_bdq_workbench/
     policy/      Use Case / Policy / Test resolution from the pinned RDF
     binding/     registry metadata -> bound invocations, with diagnostics
     execution/   phases, groups, schedulers, resilience, Amendment application
-    measures/    MultiRecord input assembly and built-in count Measures
+    measures/    MultiRecord input assembly and Measure evaluation
     reporting/   text, JSONL, CSV, RDF, XLSX, HTML/Markdown, synthetic-data checks
     cli/         bdq-workbench command, configuration loading
   tests/
@@ -220,16 +271,20 @@ workers, with and without deduplication, and requires identical Responses
 typed Response collections, and exposes the metadata that says which
 SingleRecord Test's Responses each takes. The workbench:
 
-1. collects the Responses of the relevant SingleRecord Test per Measure, in the
-   phase the Measure's Policy names (pre- or post-Amendment, guide §6.6.1);
-2. passes them to the registered Measure with `SourcedResponse`/typed lists,
-   never as strings;
-3. reports Measure results per Use Case, along with the five built-in
-   record-count Measures defined by the standard.
+1. collects the Responses of the relevant SingleRecord Test per Measure in one
+   phase. The RDF does not carry the guide §6.6.1 phase choice per Measure
+   Policy, so the default is post-Amendment when Amendments run and
+   pre-Amendment otherwise; `--measure-phase` overrides it;
+2. passes them to the registered Measure as typed lists, never as strings;
+3. reports Measure results per Use Case. The 144 standard Measures contain no
+   separate set of five built-in record-count Measures, so basic record counts
+   appear in the report overview rather than being invented as standard Tests.
 
 The empty-set question (a Measure selected without its Validation) follows the
 TG2 decision recorded in `py_bdq_qc` Step 18; until then the workbench surfaces
-the situation as a warning and does not invent an answer.
+the situation as a warning and does not invent an answer. W5 proves only the
+assembly machinery with fake Measures. WB-B remains open until Step 18 supplies
+real registrations and W5b verifies them through this path.
 
 ### 3.8 Reporting
 
@@ -262,7 +317,9 @@ disagree.
   empty Information Elements, amendments by number of records affected, and a
   capped list of records needing attention, with data file and line.
 - Provenance footer: baseline commit, `py_bdq_qc` and workbench versions,
-  Parameters in force, provider mode (live or recorded), run settings.
+  Parameters in force, cached-live provider configuration and authority/dataset
+  identifiers, and run settings. Recorded responses are development-only
+  validation fixtures and are not arbitrary-dataset provenance.
 - Presentation of results is the workbench's responsibility and never belongs in
   `py_bdq_qc`.
 
@@ -288,16 +345,27 @@ display in CI.
 
 `bdq-workbench run --dataset FILE --usecase IRI|--policy IRI|--tests FILE`
 with options for filters, view file, parameters file, workers, dedup, lanes,
-retries, output directory, formats, `--replay NAME=FILE` and `--live NAME` for
-providers (the same flags as `bdq-run`, so recorded fixtures are shared), and a
-`--dry-run`/`--preflight` mode that stops after binding and prints the
-diagnostics (the CLI form of the Java preflight grid). Configuration comes from
-a YAML file, overridden by the environment, overridden by flags; the effective
-configuration is written to the run's provenance. Entry-point discovery of
-installed implementation packages through the `bdq.tests` group is the default,
-with an explicit module list for restricted runs.
+retries, output directory, formats, and provider configuration. Normal
+arbitrary-dataset evaluation binds the standard cached-live context by default;
+response caching is required behavior. `--replay NAME=FILE` remains
+development-only validation tooling, using the same strict fixture format as
+`bdq-run`, and is not an offline arbitrary-dataset evaluation mode. `--live
+NAME` selects explicit live providers when composing development validation
+cases. A `--dry-run`/`--preflight` mode stops after binding and provider checks
+and prints the diagnostics (the CLI form of the Java preflight grid).
+Configuration comes from a YAML file, overridden by the environment, overridden
+by flags; the effective configuration is written to the run's provenance.
+Entry-point discovery of installed implementation packages through the
+`bdq.tests` group is the default, with an explicit module list for restricted
+runs.
 
 ## 4. Testing
+
+Use separate development environments for the two Python repositories, or
+install each repository's complete `.[dev]` extra before running its suite.
+The workbench does not need the library's `rdf` extra at runtime; inability to
+run the library's RDF tests in a workbench-only environment is an environment
+setup issue, not a product integration defect.
 
 - **Unit:** ingest edge cases (NUL bytes, quoting, missing `meta.xml` pieces),
   term resolution, binding diagnostics, group partitioning, Amendment ordering and
@@ -307,21 +375,29 @@ with an explicit module list for restricted runs.
   processes, dedup on versus off, on the same data; fault injection (a provider that
   fails or hangs part-way) proving each failure becomes a Response and never
   loses a record.
-- **Conformance replay:** treat the BDQ conformance CSV files as input datasets,
-  run each Test through the workbench rather than the `py_bdq_qc` runner, and
-  require the same Responses. This proves binding by metadata.
+- **Development conformance replay:** starting at W5b, treat the BDQ conformance
+  CSV files as validation inputs, run each currently implemented Test through
+  the workbench and `bdq-run` with identical targeted recorded provider
+  responses, and require the same normalized Responses by `dataID` and Label.
+  Use pinned workbench-owned extracts in CI and the full reference CSVs for
+  manual verification without modifying them. This proves binding by metadata;
+  it is not replay evaluation of arbitrary datasets.
 - **Differential against the Java workbench:** the same DwC-A and Use Case run
-  through both, comparing the normalized response stream and the Measures, with
-  differences recorded in a ledger (moving external authorities, known Java
-  discrepancies). Java is the canary for live service drift.
+  through both with cached live authorities, comparing the normalized response
+  stream and the Measures, with differences recorded in a ledger (moving
+  external authorities, known Java discrepancies). Java is the canary for live
+  service drift. Targeted response recordings stay on the validation-data path.
 - **Property test:** varying a record field that no selected Test declares never
   changes any Response (guards the declared Information Elements and
   deduplication).
 - **Scale and soak:** a benchmark generating 1,000,000 records at realistic
-  repetition against recorded providers; record throughput and memory; later changes
-  must not regress it unexplained.
-- All tests run offline by default against recorded provider responses, like
-  `py_bdq_qc`. CI covers Python 3.10 to 3.13 and a package build.
+  repetition against deterministic stub providers; record throughput and
+  memory; later changes must not regress it unexplained. Stubs are not recorded
+  source-authority fixtures.
+- All routine tests run offline by default against targeted development
+  recordings or fake providers, like `py_bdq_qc`. Arbitrary-dataset acceptance
+  runs use cached live authorities separately. CI covers Python 3.10 to 3.13
+  and a package build.
 
 ## 5. Steps
 
@@ -336,27 +412,40 @@ for one PR each.
 | W2 | Binding and the minimal single-worker executor: bind by `TestInfo`, invoke, emit Responses as JSONL; `bdq-workbench run --tests`. Uses whatever Tests `py_bdq_qc` has implemented (Step 2's NotEmpty Tests are enough). | **WB-A met** (needed by `py_bdq_qc` Step 1b, Section 8). Report friction found against `py_bdq_qc` as issues |
 | W3 | Policy resolution: Use Case and Policy RDF, Parameters, unresolved Tests with `UNABLE_TO_RUN` responses, `--preflight`. | Selects the same Test set as the Java workbench for each Use Case |
 | W4 | Phases and Amendment application: working copy, ordering, conflicts, PRE and POST, initial versus final values. | **WB-C** (deterministic single-worker run over a domain's fixtures, per `py_bdq_qc` release) |
-| W5 | MultiRecord input assembly and Measures (Use Case/Policy selection, QA/QC aggregation of recorded Responses through the library's Measure registrations, built-in counts); the plain-text and Markdown human-readable report. | **WB-B** (needed by `py_bdq_qc` Step 18) |
+| W5 | MultiRecord input assembly machinery (Use Case/Policy selection, QA/QC aggregation of typed Responses through the library's Measure registrations); the plain-text and Markdown human-readable report. | Machinery tested with fake Measures; **WB-B pending** real registrations and W5b |
+| W5a | Provider and execution hardening: cached-live standard context for arbitrary datasets, public provider-requirements preflight, clean configuration failures, escaping-exception isolation, workbench-owned targeted development fixtures. | No-flags crash regression passes; cached-live and strict development replay behavior verified without real network |
+| W5b | Real MultiRecord integration after `py_bdq_qc` Step 18; cross-tool conformance comparison for all currently implemented SingleRecord Tests using identical development fixtures; deterministic output checks. | **WB-B met** only with real Measures producing correct nonempty results and matching normalized `bdq-run` responses |
 | W6 | Remaining reports: RDF, XLSX, HTML with charts; synthetic-data markers; provenance footer. | Reports reproducible byte for byte from a run summary |
-| W7 | DwC-A and Data Package ingest, relational views and join policies; view suggestion. | **WB-D** (real-world relational input with recorded providers) |
+| W7 | DwC-A and Data Package ingest, relational views and join policies; view suggestion. | **WB-D** (real-world relational input with cached-live authorities; ingest unit tests offline) |
 | W8 | Distinct-tuple deduplication, then the thread scheduler with fair dispatch. | Equivalent to per-record runs |
 | W9 | Resource lanes, adaptive throttling, circuit breaker, retries, PRE-to-POST reuse, run statistics, process pool (required for 1.0); fault injection. | **WB-E** with `py_bdq_qc` Step 19: scale benchmark, parallel equals sequential |
 | W10 | Application facade (`bdq_workbench.app`) with the progress-listener interface and cancellation; parameter files; isolated single-Test runs; record-filter and dataset-view builders as library functions. | Every GUI function is available without a GUI |
 | W11 | Desktop GUI (tkinter): dataset and Use Case selection, builders, preflight grid, parameter editor, run and progress, summary. | View-model tests and a display smoke test pass in CI |
 | W12 | Java feature-parity audit against the Java README, differential ledger, documentation, release readiness. | Parity checklist complete; release 0.x/1.0 |
 
-Sequencing against the library: W0 to W2 can start now; Step 1b's gate needs
-WB-A. W3 to W6 proceed during the library's OTHER and TIME steps, so each
-domain release (WB-C) is exercised as it appears. W7 and W9 depend on the
-library's providers and benchmark (Step 1c, geospatial and name steps) but are
-independent of any one Test. A workbench marker that is not met blocks the
-library step it names, not the workbench's own schedule.
+Sequencing against the library: WB-A is met. `py_bdq_qc` Step 18 is the next
+library implementation step, followed by its standard-provider/preflight
+hardening. Workbench W5a uses that public provider API, and W5b uses the real
+Step 18 registrations; only then does WB-B close and W6 begin. Later domain
+releases exercise WB-C with real domain fixtures rather than fake Amendments
+alone. W7 and W9 depend on the library's providers and benchmark (Step 1c,
+geospatial and name steps) but are independent of any one Test. A workbench
+marker that is not met blocks the library step it names, not the workbench's
+own schedule.
 
 Interim releases: 0.1 after W2, 0.2 after W4 and W5, 0.5 after W7, 1.0 after W12,
-each pinned to a `py_bdq_qc` release.
+each pinned to a `py_bdq_qc` release. These are intended content milestones,
+not a claim that those releases were published. Before the next requested
+release, reconcile package versions, the minimum `py-bdq-qc` dependency,
+actual content, and release notes; publishing is a separate explicit action.
 
 ### Progress
 
+- **Integration-plan alignment (2026-12-28): done.** Repository write scope,
+  provider policy, Step 18/W5a/W5b sequencing, early conformance comparison,
+  and marker gates are aligned with `py_bdq_qc`. This documentation update does
+  not mark W5a or W5b implemented; stale README status text is corrected with
+  the corresponding implementation work.
 - **W0 (2026-12-28): done.** Package skeleton, `bdq-workbench --version`, CI
   (Python 3.10 to 3.13 plus wheel build; `py_bdq_qc` is cloned from `master`
   until it is on PyPI), and a test that the workbench imports only the public
@@ -403,7 +492,7 @@ each pinned to a `py_bdq_qc` release.
   amendment counts. Tested with fake Amendments; the WB-C release fixture run
   needs the `py_bdq_qc` domain releases (the installed library has only the
   vocabulary Amendments).
-- **W5 (WB-B), done:** MultiRecord Measures (`run/measures.py`) aggregate the typed Responses of their Validation in the chosen phase (post-amendment when Amendments run, else pre; `--measure-phase` overrides). A Measure selected without its Validation produces a warning; the empty-set result is left to the library. A Measure without an implementation, or whose Validation is unable, gets `UNABLE_TO_RUN`. `--measures FILE` writes JSONL; `--report FILE` writes a Markdown (or `.txt`) human-readable report from one document model (`report.py`). Plan corrections: the "five built-in record-count Measures" of §3.7 are not among the 144 standard Measures, so basic counts are in the report overview instead; the guide §6.6.1 phase per Measure Policy is not in the RDF, hence the default above. WB-B is met pending py_bdq_qc Step 18 (generic MultiRecord Measures); tests use fake Measures.
+- **W5 (2026-12-28): machinery done; WB-B open.** MultiRecord Measures (`run/measures.py`) aggregate the typed Responses of their Validation in the chosen phase (post-amendment when Amendments run, else pre; `--measure-phase` overrides). A Measure selected without its Validation produces a warning; the empty-set result is left to the library. A Measure without an implementation, or whose Validation is unable, gets `UNABLE_TO_RUN`. `--measures FILE` writes JSONL; `--report FILE` writes a Markdown (or `.txt`) human-readable report from one document model (`report.py`). Plan corrections: the "five built-in record-count Measures" of §3.7 are not among the 144 standard Measures, so basic counts are in the report overview instead; the guide §6.6.1 phase per Measure Policy is not in the RDF, hence the default above. Tests use fake Measures. WB-B stays open until `py_bdq_qc` Step 18 supplies real registrations and W5b verifies them.
 
 ## 6. Cross-project agreements
 
@@ -415,8 +504,14 @@ each pinned to a `py_bdq_qc` release.
   not hard-coded in the workbench.
 - A `py_bdq_qc` change that alters metadata the workbench reads (argument terms,
   Parameter names, defaults) is flagged in its release notes.
-- The recorded-provider fixture format is shared, so a fixture recorded for a
-  library test is usable here.
+- Provider-dependent registrations expose required provider names through
+  public metadata; the workbench uses them for preflight rather than importing
+  implementation modules or discovering configuration errors during a record.
+- The targeted recorded-provider fixture format is shared for development
+  validation, so a fixture recorded for a library test is usable here. These
+  fixtures never become an arbitrary-dataset offline evaluation mode or
+  persistent response cache. Workbench integration tests own their fixtures
+  and provenance rather than importing the sibling checkout's test tree.
 
 ## 7. Risks
 
@@ -437,7 +532,9 @@ each pinned to a `py_bdq_qc` release.
 
 Resolved 2026-12-28: GUI (wanted, tkinter, W11); process pool (wanted for 1.0,
 W9); Java feature parity (all features, audited at W12); human-readable report
-(required, W2/W5/W6); repository (`FilteredPush/py_bdq_workbench`).
+(required, W2/W5/W6); repository (`FilteredPush/py_bdq_workbench`); providers
+(targeted recordings for development validation only, cached live authorities
+with ephemeral response caches for arbitrary-dataset evaluation).
 
 - **Q1.** Which sample DwC-A datasets, other than the Java test resources, may
   be shipped as fixtures and used for the Java differential?
