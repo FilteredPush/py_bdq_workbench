@@ -1,0 +1,8 @@
+occurrenceID,basisOfRecord,eventDate,year,month,day,decimalLatitude,decimalLongitude,coordinateUncertaintyInMeters,minimumElevationInMeters,maximumElevationInMeters,scientificName
+o1,PreservedSpecimen,2020-05-17,2020,5,17,42.5,-71.1,10,100,200,Puma concolor
+o2,PreservedSpecimen,1850,1850,,,91,-71.1,0,300,100,Puma concolor
+o3,HumanObservation,2020-13-45,2020,13,45,abc,,-5,,,Aves
+o4,,,,,,0,0,,,,
+o5,MaterialSample,2020-05-17/2020-05-10,,,,-33.9,151.2,5000000,1,1,Acacia dealbata
+o6,Occurrence,2021-02-30,2021,2,30,42,-71,10,,,Quercus alba
+o7,FossilSpecimen,1999-12-31,1999,12,31,12.345,-100.5,1,-50,-10,Quercus alba

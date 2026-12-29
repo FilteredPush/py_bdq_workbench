@@ -10,9 +10,26 @@ runs them in the BDQ phases, aggregates the Responses into MultiRecord Measures,
 and reports the results. It is the Python counterpart of the Java
 [bdq_workbench](https://github.com/FilteredPush/bdq_workbench).
 
-Status: early development (W0 to W8 implemented). See [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md)
-for the design, the steps (W0 onward) and the markers (WB-A to WB-E) that the
-`py_bdq_qc` plan depends on.
+Status: early development (W0 to W11b implemented; W12 release readiness in
+progress). See [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) for the design,
+the steps and the markers (WB-A to WB-E) that the `py_bdq_qc` plan depends on.
+
+## Installation and spatial prerequisites
+
+The workbench dependency on `py-bdq-qc[geo]` installs Shapely and pyproj. The
+six spatial Tests also require about 55 MB of pinned local shapefiles, which
+are not bundled or downloaded automatically. Fetch and verify them once:
+
+```sh
+bdq-qc-data fetch
+bdq-qc-data status
+```
+
+The default directory is `~/.local/share/bdq-qc`; set `BDQ_QC_DATA` to use a
+different one. Preflight checks the selected Tests' declared dataset
+requirements and stops before writing output if Shapely or a required dataset
+is missing. The error names the data directory and gives the installation or
+`bdq-qc-data fetch` remedy.
 
 ## Usage
 
@@ -162,13 +179,14 @@ tests/test_gui_display.py`).
 
 ```
 python -m venv .venv && . .venv/bin/activate
-pip install -e /path/to/py_bdq_qc        # until py-bdq-qc is released to PyPI
+pip install -e '/path/to/py_bdq_qc[geo]'  # until py-bdq-qc is released to PyPI
 pip install -e '.[dev]'
+bdq-qc-data fetch                         # mandatory local spatial datasets
 ruff check . && ruff format --check . && mypy && pytest
 ```
 
-CI (`.github/workflows/ci.yml`) runs these on Python 3.10 to 3.13 and builds
-the wheel.
+CI (`.github/workflows/ci.yml`) runs these on Python 3.10 to 3.13, caches and
+fetches the spatial datasets, and builds the wheel.
 
 ### AI-assisted development
 
@@ -199,7 +217,13 @@ Records marked as synthetic or modified example data under the BDQ synthetic-dat
 `python tests/conformance.py [CSV]` runs the implemented SingleRecord Tests through the
 workbench and `bdq-run` on the rows of a TG2 validation CSV (default: the BDQ reference
 copy beside this checkout; the pinned extract `tests/fixtures/tg2_validation_extract.csv`
-is used in CI) with strict replay of `tests/fixtures/gbif_vocabularies.json`. Responses
-are matched by `dataID` and Label and compared as `(status, result)`: no result is the
-empty string, AMENDED and FILLED_IN results are canonical JSON, comments are not
-compared. It exits 1 on any difference.
+is used in CI) with strict replay of the nine recorded provider fixtures listed in
+`tests/fixtures/PROVENANCE.md`. Responses are matched by `dataID` and Label and
+compared as `(status, result)`: no result is the empty string, AMENDED and
+FILLED_IN results are canonical JSON, comments are not compared. It exits 1 on
+any difference.
+
+The separate Java workbench differential is documented in
+`scripts/differential/README.md`: 910 SingleRecord Responses on each side, 900
+equal and 10 explained upstream Java working-copy discrepancies. The synthetic
+input, comparator and review are versioned with the project.

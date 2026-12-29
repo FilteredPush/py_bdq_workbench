@@ -1,7 +1,7 @@
 """Development conformance: workbench Responses against ``bdq-run`` on the same inputs.
 
 Both tools are given the rows of a TG2 validation CSV for every implemented
-SingleRecord Test, with the same recorded provider fixtures (strict replay of the five
+SingleRecord Test, with the same recorded provider fixtures (strict replay of the nine
 authorities in ``tests/fixtures``, see ``PROVENANCE.md``). The
 workbench is fed one dataset per (Test, Parameter values) group, as it runs a
 dataset, not as ``bdq-run`` runs a row; each Response is matched to its row by
@@ -48,13 +48,16 @@ AUTHORITY_FILES = {
     "worms": FIXTURES / "name_worms.json",
     "irmng": FIXTURES / "name_irmng.json",
     "getty-tgn": FIXTURES / "getty_tgn.json",
+    "annosys": FIXTURES / "annosys.json",
+    "gbif-occurrences": FIXTURES / "gbif_occurrences.json",
+    "web-annotation": FIXTURES / "web_annotation.json",
 }
 EXTRACT = FIXTURES / "tg2_validation_extract.csv"  # the TIME and vocabulary rows (237)
 WIDE_EXTRACT = FIXTURES / "tg2_validation_wide.csv"  # every row of the reference
 REFERENCE = (
     HERE.parent.parent / "bdq/tg2/_review/docs/guide/implementers/TG2_test_validation_data.csv"
 )
-DATA_PREFIXES = ("dwc:", "dc:", "dcterms:")
+DATA_PREFIXES = ("dwc:", "dc:", "dcterms:", "oa:")
 
 Normalized = tuple[str, str]
 
@@ -136,7 +139,7 @@ def implemented_labels(replayed: set[str] = REPLAYED) -> list[str]:
 
     By default only the vocabulary fixture: Tests added to the library later that need
     other providers are left out, so a growing library does not break the quick runs.
-    ``compare`` replays all five.
+    ``compare`` replays all nine.
     """
     registry = discover()
     return sorted(

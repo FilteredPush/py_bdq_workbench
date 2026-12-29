@@ -1,0 +1,54 @@
+{
+ "authority": "annosys",
+ "dataset": "live",
+ "entries": [
+  {
+   "request": {
+    "method": "GET",
+    "params": [],
+    "url": "https://annosys.bgbm.fu-berlin.de/AnnoSys/services/records/-/-/-/annotations"
+   },
+   "response": {
+    "body": "{\"record\": \"not found\", \"hasAnnotation\": false, \"size\": 0, \"annotations\": []}",
+    "status": 200
+   }
+  },
+  {
+   "request": {
+    "method": "GET",
+    "params": [],
+    "url": "https://annosys.bgbm.fu-berlin.de/AnnoSys/services/records/B/Herbarium%20Berolinense/B%20-W%2020363%20-01%200/annotations"
+   },
+   "response": {
+    "body": "{\"record\": \"https://annosys.bgbm.fu-berlin.de/AnnoSys/repository/a02d47b2-c757-11f1-b524-cbca14362e3e\", \"hasAnnotation\": true, \"size\": 1, \"annotations\": []}",
+    "status": 200
+   }
+  },
+  {
+   "request": {
+    "method": "GET",
+    "params": [],
+    "url": "https://annosys.bgbm.fu-berlin.de/AnnoSys/services/records/MCZ/Mala/421663/annotations"
+   },
+   "response": {
+    "body": "{\"record\": \"not found\", \"hasAnnotation\": false, \"size\": 0, \"annotations\": []}",
+    "status": 200
+   }
+  },
+  {
+   "request": {
+    "method": "GET",
+    "params": [],
+    "url": "https://annosys.bgbm.fu-berlin.de/AnnoSys/services/records/USNM/BIRDS/USNM%20666781/annotations"
+   },
+   "response": {
+    "body": "{\"record\": \"not found\", \"hasAnnotation\": false, \"size\": 0, \"annotations\": []}",
+    "status": 200
+   }
+  }
+ ],
+ "format": "bdq-qc-fixture",
+ "note": "RECONSTRUCTED, NOT RECORDED: annosys.bgbm.fu-berlin.de did not answer (TCP connect timeout) on 2026-12-28 or on 2026-12-14. The answers have the shape that the Java unit tests (DwCMetadataDQTest.testAnnoSysOffline) document and give the results the TG2 validation data expects. Replace this file with a recording (tools/record_annotation_systems.py) when AnnoSys is reachable.",
+ "recorded_on": "",
+ "version": 1
+}

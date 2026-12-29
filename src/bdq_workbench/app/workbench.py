@@ -473,6 +473,10 @@ class Workbench:
                     else "py_bdq_qc has no client for it"
                 )
                 raise WorkbenchError(f"{error} ({why})") from None
+            try:
+                registry.check_datasets([i.info.guid for i in items if isinstance(i, Binding)])
+            except ConfigurationError as error:
+                raise WorkbenchError(str(error)) from None
             specs, warnings = plan_measures(chosen, registry, items)
         finally:
             listener.phase_finished("preflight")
