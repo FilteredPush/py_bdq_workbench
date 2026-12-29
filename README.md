@@ -217,7 +217,13 @@ Records marked as synthetic or modified example data under the BDQ synthetic-dat
 `python tests/conformance.py [CSV]` runs the implemented SingleRecord Tests through the
 workbench and `bdq-run` on the rows of a TG2 validation CSV (default: the BDQ reference
 copy beside this checkout; the pinned extract `tests/fixtures/tg2_validation_extract.csv`
-is used in CI) with strict replay of `tests/fixtures/gbif_vocabularies.json`. Responses
-are matched by `dataID` and Label and compared as `(status, result)`: no result is the
-empty string, AMENDED and FILLED_IN results are canonical JSON, comments are not
-compared. It exits 1 on any difference.
+is used in CI) with strict replay of the nine recorded provider fixtures listed in
+`tests/fixtures/PROVENANCE.md`. Responses are matched by `dataID` and Label and
+compared as `(status, result)`: no result is the empty string, AMENDED and
+FILLED_IN results are canonical JSON, comments are not compared. It exits 1 on
+any difference.
+
+The separate Java workbench differential is documented in
+`scripts/differential/README.md`: 910 SingleRecord Responses on each side, 900
+equal and 10 explained upstream Java working-copy discrepancies. The synthetic
+input, comparator and review are versioned with the project.

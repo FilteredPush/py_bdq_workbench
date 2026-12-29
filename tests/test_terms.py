@@ -2,7 +2,7 @@ import pytest
 
 from bdq_workbench.terms import TermResolver
 
-KNOWN = {"dwc:eventDate", "dc:type", "dcterms:license", "dwc:type", "dwc:year"}
+KNOWN = {"dwc:eventDate", "dc:type", "dcterms:license", "dwc:type", "dwc:year", "oa:hasTarget"}
 
 
 @pytest.mark.parametrize(
@@ -19,6 +19,8 @@ KNOWN = {"dwc:eventDate", "dc:type", "dcterms:license", "dwc:type", "dwc:year"}
         ("  year ", "dwc:year"),
         ("unknownTerm", "dwc:unknownTerm"),
         ("dwciri:recordedBy", "dwciri:recordedBy"),
+        ("oa:hasTarget", "oa:hasTarget"),
+        ("http://www.w3.org/ns/oa#hasTarget", "oa:hasTarget"),
     ],
 )
 def test_resolve(name, expected):

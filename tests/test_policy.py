@@ -8,6 +8,7 @@ from bdq_qc.ffdq import discover, multirecord_measures, standard_tests
 from bdq_workbench.cli import main
 from bdq_workbench.policy import TestStatus, build_plan, load_definitions, packaged_provenance
 from bdq_workbench.run import UNABLE_TO_RUN
+from conformance import AUTHORITY_FILES
 
 DEFS = load_definitions()
 REG = discover()
@@ -80,11 +81,14 @@ def test_cli_use_cases_listing(capsys):
     )
 
 
-def test_cli_use_case_run_reports_unable_to_run(tmp_path, capsys):
+def test_cli_use_case_run_matches_the_policy(tmp_path, capsys):
     data = tmp_path / "d.csv"
     data.write_text("occurrenceID,basisOfRecord\nA,PreservedSpecimen\n", encoding="utf-8")
     out = tmp_path / "o.jsonl"
-    assert main(["run", str(data), "--use-case", "Alien-Species", "-o", str(out)]) == 0
+    argv = ["run", str(data), "--use-case", "Alien-Species", "-o", str(out)]
+    for name, path in AUTHORITY_FILES.items():
+        argv += ["--replay", f"{name}={path}"]
+    assert main(argv) == 0
     rows = [json.loads(line) for line in out.read_text().splitlines()]
     plan = build_plan(DEFS, DEFS.find_use_case("Alien-Species"), REG)
     expected = plan.with_status(TestStatus.RUNNABLE, TestStatus.UNIMPLEMENTED)
@@ -92,7 +96,7 @@ def test_cli_use_case_run_reports_unable_to_run(tmp_path, capsys):
     assert {r["phase"] for r in rows} == {"PRE_AMENDMENT", "AMENDMENT", "POST_AMENDMENT"}
     unable = {r["label"] for r in rows if r["status"] == UNABLE_TO_RUN}
     assert unable == {t.label for t in plan.with_status(TestStatus.UNIMPLEMENTED)}
-    assert "could not run" in capsys.readouterr().out
+    assert ("could not run" in capsys.readouterr().out) == bool(unable)
 
 
 def _use_case_with_unable_measures():

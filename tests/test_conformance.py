@@ -1,4 +1,4 @@
-"""W9b: workbench against ``bdq-run`` on the NAME and SPACE Tests, five replayed providers.
+"""Workbench against ``bdq-run`` on the NAME and SPACE Tests, nine replayed providers.
 
 Counts derive from the library's registry, so a library that registers more Tests widens
 the check without editing it.
@@ -35,7 +35,7 @@ def test_fixture_copies_match_their_recorded_hashes():
         assert hashlib.sha256(path.read_bytes()).hexdigest() == recorded[path.name], path.name
 
 
-def test_the_five_fixtures_serve_every_registered_provider_of_a_singlerecord_test():
+def test_the_nine_fixtures_serve_every_registered_provider_of_a_singlerecord_test():
     registry = discover()
     needed = {
         provider

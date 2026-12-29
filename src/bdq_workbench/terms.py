@@ -15,6 +15,7 @@ NAMESPACES = {
     "dc": "http://purl.org/dc/elements/1.1/",
     "bdqval": "https://rs.tdwg.org/bdqval/terms/",
     "bdq": "https://rs.tdwg.org/bdqval/terms/",
+    "oa": "http://www.w3.org/ns/oa#",
 }
 _BY_NAMESPACE = {iri: prefix for prefix, iri in NAMESPACES.items() if prefix != "bdq"}
 
