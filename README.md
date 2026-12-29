@@ -10,26 +10,44 @@ runs them in the BDQ phases, aggregates the Responses into MultiRecord Measures,
 and reports the results. It is the Python counterpart of the Java
 [bdq_workbench](https://github.com/FilteredPush/bdq_workbench).
 
-Status: early development (W0 to W11b implemented; W12 release readiness in
-progress). See [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) for the design,
+Status: pre-release (0.1.0.dev0). W0 to W12 are implemented and merged; the
+remaining items are release publication and optional follow-ups. See [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) for the design,
 the steps and the markers (WB-A to WB-E) that the `py_bdq_qc` plan depends on.
 
 ## Installation and spatial prerequisites
 
-The workbench dependency on `py-bdq-qc[geo]` installs Shapely and pyproj. The
-six spatial Tests also require about 55 MB of pinned local shapefiles, which
-are not bundled or downloaded automatically. Fetch and verify them once:
+Requires Python 3.10 or later. Until `py-bdq-qc` is released to PyPI, install it
+from a checkout first. In a virtual environment:
 
 ```sh
-bdq-qc-data fetch
-bdq-qc-data status
+python -m venv .venv && . .venv/bin/activate
+pip install -e /path/to/py_bdq_qc[geo]    # the library, with Shapely and pyproj
+pip install -e .                          # the workbench (add '[xlsx]' for --xlsx)
+bdq-qc-data fetch                         # about 55 MB of spatial data, once
+bdq-qc-data status                        # must print: complete
+bdq-workbench --version
 ```
 
-The default directory is `~/.local/share/bdq-qc`; set `BDQ_QC_DATA` to use a
-different one. Preflight checks the selected Tests' declared dataset
-requirements and stops before writing output if Shapely or a required dataset
-is missing. The error names the data directory and gives the installation or
-`bdq-qc-data fetch` remedy.
+Installing the workbench pulls in `py-bdq-qc[geo]`, `rdflib` and `pyyaml`. Extras:
+`xlsx` (openpyxl, for `--xlsx`), `test`, `dev` (tests, ruff, mypy). The desktop GUI
+also needs tkinter, which ships with most Python builds (Debian/Ubuntu:
+`sudo apt install python3-tk`) and a display.
+
+The six spatial Tests also require about 55 MB of pinned local shapefiles, which
+are not bundled or downloaded automatically. The default directory is
+`~/.local/share/bdq-qc`; set `BDQ_QC_DATA` to use a different one
+(`bdq-qc-data path` prints the directory in force). Preflight checks the selected
+Tests' declared dataset requirements and stops before writing output if Shapely or a
+required dataset is missing. The error names the data directory and gives the
+installation or `bdq-qc-data fetch` remedy. Tests that consult a network service
+(Catalogue of Life, GBIF, WoRMS, IRMNG, Getty TGN, AnnoSys) need Internet access; when
+a service is down they return `EXTERNAL_PREREQUISITES_NOT_MET`.
+
+Quick start:
+
+```sh
+bdq-workbench run occurrences.csv --tests all -o responses.jsonl --report report.html
+```
 
 ## Usage
 
@@ -97,6 +115,44 @@ Options: `--tests` (labels, GUIDs or `all`), `--param TERM=VALUE`,
 `--workers N`, `--processes N`, `--no-dedup`, `--network-limit N`, `--retries N`,
 `--retry-delay SECONDS`, `--lane TEST=cpu|network` and `--progress`.
 Output is one JSON line per record and Test, and a text summary on stdout.
+
+### Command reference
+
+`bdq-workbench COMMAND --help` prints the options of each command. Exit status: 0
+success (Test outcomes do not affect it); 1 a worker process died; 2 a
+usage, input, preflight or configuration error (message on standard error).
+
+| Command | Purpose |
+|---|---|
+| `run INPUT` | Run Tests, write the outputs and print a text summary. |
+| `run-test INPUT LABEL` | Run one Test alone and list its Responses. |
+| `parameters` | List the Parameters of Tests; read and write parameter files. |
+| `use-cases` | List the Use Cases and their Policy sizes. |
+| `inspect INPUT` | List the tables, row types and relationships of an archive or package. |
+| `suggest-view INPUT` | Suggest a dataset view as YAML. |
+| `gui [DATASET]` | Open the desktop GUI (same as `bdq-workbench-gui`). |
+
+`--version` is accepted by `bdq-workbench` and `bdq-workbench-gui`.
+
+**`run INPUT`** (CSV/TSV, Darwin Core Archive or Data Package).
+
+| Group | Options |
+|---|---|
+| Input | `--table NAME` grain table (default `occurrences`); `--view FILE` dataset view; `--auto-view`; `--join-policy [TABLE=]POLICY` (`error`, `first`, `last`, `aggregate`, `reject`, `expand`); `--save-view FILE` write the view used; `--filter TERM=V1\|V2` keep matching records |
+| Tests | `--tests LABEL[,LABEL]` labels, GUIDs or `all`; `--use-case NAME`; `--definitions FILE` other Use Case/Policy RDF; `--exclude LABEL[,LABEL]`; `--skip-unbound`; `--preflight` show the binding and stop |
+| Parameters | `--param TERM=VALUE`; `--parameters FILE` (`--param` overrides) |
+| Outputs | `-o FILE` Responses (JSON Lines); `--changes FILE`; `--amended-csv FILE`; `--measures FILE`; `--measure-phase PRE_AMENDMENT\|POST_AMENDMENT`; `--report FILE` (`.md`, `.txt`, `.html`); `--rdf FILE` (`.ttl`, `.jsonld`); `--xlsx FILE`; `--report-date TEXT`; `--summary FILE` |
+| Execution | `--workers N`; `--processes N`; `--start-method {fork,spawn,forkserver}`; `--network-limit N`; `--retries N`; `--retry-delay SECONDS`; `--lane TEST=cpu\|network`; `--progress`; `--no-dedup` |
+| Development | `--replay NAME=FILE`; `--live NAME` |
+
+**`run-test INPUT LABEL`** takes `--table`, `--view`, `--auto-view`, `--join-policy`,
+`--param`, `--parameters`, `--filter`, `--replay`, `--live`, `--limit N` (first N records)
+and `--show N` (Responses listed, default 10).
+
+**`parameters`** takes `--tests`, `--parameters FILE` (read), `--param` and `-o FILE`
+(write the values in force). **`inspect INPUT`** takes `--counts`. **`suggest-view
+INPUT`** takes `--table`, `--terms T1,T2`, `--join-policy` and `-o FILE`.
+**`use-cases`** takes `--definitions FILE`.
 
 ### Speed
 
