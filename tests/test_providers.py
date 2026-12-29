@@ -100,6 +100,29 @@ def test_missing_provider_is_a_one_line_preflight_error(tmp_path, capsys):
     assert not out.exists() or out.read_text() == ""
 
 
+@pytest.mark.parametrize("preflight", [False, True])
+def test_missing_spatial_data_is_an_actionable_preflight_error(
+    tmp_path, monkeypatch, capsys, preflight
+):
+    monkeypatch.setenv("BDQ_QC_DATA", str(tmp_path / "spatial"))
+    args = [
+        "--tests",
+        "VALIDATION_COORDINATESCOUNTRYCODE_CONSISTENT",
+        *(("--preflight",) if preflight else ()),
+    ]
+    code, out = run(
+        tmp_path,
+        "decimalLatitude,decimalLongitude,countryCode\n0,0,GB\n",
+        *args,
+    )
+    err = capsys.readouterr().err
+    assert code == 2
+    assert "merged_countries_and_eez" in err
+    assert str(tmp_path / "spatial") in err
+    assert "bdq-qc-data fetch" in err and "Traceback" not in err
+    assert not out.exists() or out.read_text() == ""
+
+
 def test_replay_is_strict_with_no_network_fallback(tmp_path, capsys):
     csv = "establishmentMeans\nnative\nmystery\n"
     code, out = run(tmp_path, csv, "--tests", VOCAB, "--replay", f"{GBIF}={FIXTURE}")

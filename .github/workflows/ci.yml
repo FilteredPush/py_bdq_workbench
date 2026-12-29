@@ -30,6 +30,12 @@ jobs:
           git clone --depth=1 https://github.com/FilteredPush/py_bdq_qc /tmp/py_bdq_qc
           python -m pip install -e /tmp/py_bdq_qc
       - run: python -m pip install -e '.[dev]'
+      - name: Cache the spatial datasets
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/share/bdq-qc
+          key: bdq-qc-data-v1
+      - run: bdq-qc-data fetch
       - run: python -m ruff check .
       - run: python -m ruff format --check .
       - run: python -m mypy
@@ -49,6 +55,12 @@ jobs:
           git clone --depth=1 https://github.com/FilteredPush/py_bdq_qc /tmp/py_bdq_qc
           python -m pip install -e /tmp/py_bdq_qc
       - run: python -m pip install -e '.[test]'
+      - name: Cache the spatial datasets
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/share/bdq-qc
+          key: bdq-qc-data-v1
+      - run: bdq-qc-data fetch
       - run: python -m pytest -rs
 
   package:
@@ -90,6 +102,12 @@ jobs:
           git clone --depth=1 https://github.com/FilteredPush/py_bdq_qc /tmp/py_bdq_qc
           python -m pip install -e /tmp/py_bdq_qc
       - run: python -m pip install -e '.[test]'
+      - name: Cache the spatial datasets
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/share/bdq-qc
+          key: bdq-qc-data-v1
+      - run: bdq-qc-data fetch
       - name: Display smoke test
         run: |
           python -c "import tkinter; print('tk', tkinter.TkVersion)"
