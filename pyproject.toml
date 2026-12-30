@@ -5,11 +5,11 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "py-bdq-workbench"
 version = "1.0.0"
-description = "Execution framework for BDQ Tests on Darwin Core data"
+description = "Execution framework for the TDWG Biodiversity Data Quality (BDQ) tests on Darwin Core data"
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
-keywords = ["biodiversity", "data quality", "TDWG", "BDQ", "Darwin Core"]
+keywords = ["biodiversity", "data quality", "data validation", "TDWG", "BDQ", "FFDQ", "Darwin Core", "GBIF", "occurrence records"]
 classifiers = [
     "Development Status :: 5 - Production/Stable",
     "Intended Audience :: Science/Research",
