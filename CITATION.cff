@@ -1,0 +1,21 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it using the metadata in this file."
+title: "py_bdq_workbench"
+type: software
+abstract: "An execution framework for the TDWG Biodiversity Data Quality (BDQ) Tests implemented in py_bdq_qc: it reads Darwin Core data, selects Tests by Use Case or Policy, runs them in the BDQ phases, aggregates MultiRecord Measures and reports the results."
+authors:
+  - family-names: Morris
+    given-names: Paul J.
+    orcid: "https://orcid.org/0000-0002-3673-444X"
+    affiliation: "Museum of Comparative Zoology, Harvard University"
+repository-code: "https://github.com/FilteredPush/py_bdq_workbench"
+url: "https://bdq.tdwg.org/"
+license: Apache-2.0
+version: 1.0.0
+keywords:
+  - biodiversity
+  - data quality
+  - TDWG
+  - BDQ
+  - FFDQ
+  - Darwin Core
