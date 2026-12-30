@@ -2,7 +2,7 @@ cff-version: 1.2.0
 message: "If you use this software, please cite it using the metadata in this file."
 title: "py_bdq_workbench"
 type: software
-abstract: "An execution framework for the TDWG Biodiversity Data Quality (BDQ) Tests implemented in py_bdq_qc: it reads Darwin Core data, selects Tests by Use Case or Policy, runs them in the BDQ phases, aggregates MultiRecord Measures and reports the results."
+abstract: "An execution framework for the TDWG Biodiversity Data Quality (BDQ) Tests implemented in py_bdq_qc: it reads Darwin Core data, selects Tests by Use Case or Policy, runs them in the BDQ phases, aggregates MultiRecord Measures and reports the results. Developed with the assistance of generative AI tools (Claude Sonnet 5.5, Kimi K3.1 Pro, GPT-6 Luna and Claude Opus 5.5, through GitHub Copilot) under the direction and review of the authors; correctness is established by the BDQ validation data and the test suites."
 authors:
   - family-names: Morris
     given-names: Paul J.
