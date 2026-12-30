@@ -40,7 +40,7 @@ dev = [
 [project.urls]
 Homepage = "https://github.com/FilteredPush/py_bdq_workbench"
 Issues = "https://github.com/FilteredPush/py_bdq_workbench/issues"
-Standard = "https://github.com/tdwg/bdq"
+Standard = "https://bdq.tdwg.org/"
 
 [project.scripts]
 bdq-workbench = "bdq_workbench.cli:main"
