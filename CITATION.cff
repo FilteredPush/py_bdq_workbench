@@ -19,3 +19,12 @@ keywords:
   - BDQ
   - FFDQ
   - Darwin Core
+references:
+  - type: software
+    title: "bdq_workbench: FilteredPush Java workbench for running the BDQ tests (all versions)"
+    authors:
+      - family-names: Morris
+        given-names: Paul J.
+    doi: "10.5281/zenodo.24354916"
+    repository-code: "https://github.com/FilteredPush/bdq_workbench"
+    license: Apache-2.0
