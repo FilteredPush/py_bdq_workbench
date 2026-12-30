@@ -1,5 +1,8 @@
 # py_bdq_workbench
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25811707.svg)](https://doi.org/10.5281/zenodo.25811707)
+[![PyPI](https://img.shields.io/pypi/v/py-bdq-workbench.svg)](https://pypi.org/project/py-bdq-workbench/)
+
 Python framework for executing the BDQ Tests implemented in
 [py_bdq_qc](https://github.com/FilteredPush/py_bdq_qc) on Darwin Core input data
 in Darwin Core Archive or Darwin Core Data Package form. It is a Test execution
@@ -15,16 +18,26 @@ the steps and the markers (WB-A to WB-E) that the `py_bdq_qc` plan depends on.
 
 ## Installation and spatial prerequisites
 
-Requires Python 3.10 or later. Until `py-bdq-qc` is released to PyPI, install it
-from a checkout first. In a virtual environment:
+Requires Python 3.10 or later. Install from
+[PyPI](https://pypi.org/project/py-bdq-workbench/) in a virtual environment; this
+also installs [py-bdq-qc](https://pypi.org/project/py-bdq-qc/):
 
 ```sh
 python -m venv .venv && . .venv/bin/activate
-pip install -e /path/to/py_bdq_qc[geo]    # the library, with Shapely and pyproj
-pip install -e .                          # the workbench (add '[xlsx]' for --xlsx)
+pip install py-bdq-workbench              # add '[xlsx]' for --xlsx
 bdq-qc-data fetch                         # about 55 MB of spatial data, once
 bdq-qc-data status                        # must print: complete
 bdq-workbench --version
+```
+
+To work on the workbench from a checkout, with a checkout of the library if you
+are changing both:
+
+```sh
+git clone https://github.com/FilteredPush/py_bdq_workbench.git && cd py_bdq_workbench
+python -m venv .venv && . .venv/bin/activate
+pip install -e /path/to/py_bdq_qc[geo]    # optional: a library checkout instead of the PyPI release
+pip install -e '.[xlsx]'
 ```
 
 Installing the workbench pulls in `py-bdq-qc[geo]`, `rdflib` and `pyyaml`. Extras:
@@ -235,7 +248,7 @@ tests/test_gui_display.py`).
 
 ```
 python -m venv .venv && . .venv/bin/activate
-pip install -e '/path/to/py_bdq_qc[geo]'  # until py-bdq-qc is released to PyPI
+pip install -e '/path/to/py_bdq_qc[geo]'  # optional: a library checkout instead of the PyPI release
 pip install -e '.[dev]'
 bdq-qc-data fetch                         # mandatory local spatial datasets
 ruff check . && ruff format --check . && mypy && pytest
