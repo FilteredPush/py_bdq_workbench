@@ -10,8 +10,7 @@ runs them in the BDQ phases, aggregates the Responses into MultiRecord Measures,
 and reports the results. It is the Python counterpart of the Java
 [bdq_workbench](https://github.com/FilteredPush/bdq_workbench).
 
-Status: pre-release (0.1.0.dev0). W0 to W12 are implemented and merged; the
-remaining items are release publication and optional follow-ups. See [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) for the design,
+Status: 1.0.0. W0 to W12 are implemented and merged. See [CHANGELOG.md](CHANGELOG.md). See [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) for the design,
 the steps and the markers (WB-A to WB-E) that the `py_bdq_qc` plan depends on.
 
 ## Installation and spatial prerequisites
@@ -177,8 +176,9 @@ workers also run the counting Measures and render the output lines, in chunks of
 records; the main process reads the records, writes the chunks in input order and merges
 their summaries, so the output is byte-identical to the serial run (`--start-method spawn`
 and `fork` are both tested). Live providers keep the retrying, throttled path in the main
-process. See the plan (W9a) for measurements: 100,000 records in 55 s on 4 cores, 1,000,000
-in 11 minutes, peak memory under 700 MB.
+process. See the plan (W12 re-benchmark) for measurements with py_bdq_qc 1.0.0: 100,000 records in
+90 s on 4 processes (2.2x the serial dedup run), peak memory under 650 MB; the 1,000,000-record
+run of W9a (11 minutes) was not repeated.
 
 Tests that consult a provider run in the *network* lane, the others in the *cpu* lane
 (`--lane` overrides it). A provider call that raises `ServiceUnavailable` is a service
